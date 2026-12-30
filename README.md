@@ -2,6 +2,8 @@
 
 Kies een punt op een bewegwijzerde fietsroute in Europa (EuroVelo, LF, nationale routes) en zie hoe ver je raakt, in hoeveel tijd en waar je overnacht.
 
+> **Status:** eerste versie. De kaart is tot nu toe alleen getest met een verzonnen netwerk, nog niet met echte routes.
+
 ## Opbouwen
 
     npm install
