@@ -1,5 +1,6 @@
 // Turns the raw tiles into a routable network for the page.
 //   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500] [--reizen site/reizen.json]
+import { bundle } from './bundel.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import readline from 'node:readline'; import { createRequire } from 'node:module';
 import { MODES, args } from './config.mjs';
 const require = createRequire(import.meta.url), a = args(), mode = MODES[a.mode || 'bike'], inp = a.in || 'raw', out = a.out || 'site', BRIDGE = +(a.bridge || 500), TOL = +(a.tol || 35);
@@ -222,9 +223,9 @@ for (const c of cities) {
 }
 places.sort((p, q) => q[4] - p[4]); write('places.json', places); better.sort((p, q) => q[4] - p[4]); write('knoop-plaatsen.json', better); // places that lie closer to a junction network, or only near one
 
-if (basis) { const dir = path.join(out, 'streek'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir); let size = 0, most = 0; const towns = [];
-  for (const [k, q] of squares) { q.places.sort((x, y) => y[4] - x[4]); const s = JSON.stringify({ net: q.net, routes: [...q.routes], places: q.places }); fs.writeFileSync(path.join(dir, k + '.json'), s); size += s.length; most = Math.max(most, s.length); for (const p of q.places) towns.push([p[0], p[1], p[2], p[3], p[4], k, ...(p[8] ? [p[8]] : [])]); }
-  towns.sort((x, y) => y[4] - x[4]); fs.writeFileSync(path.join(out, 'streken.json'), JSON.stringify({ squares: [...squares.keys()], places: towns })); log(squares.size, 'squares with regional routes,', (size / 1e6).toFixed(1), 'MB, the largest', (most / 1e6).toFixed(1), 'MB,', towns.length, 'more places'); }
+if (basis) { const texts = new Map(); let size = 0, most = 0; const towns = [];
+  for (const [k, q] of squares) { q.places.sort((x, y) => y[4] - x[4]); const s = JSON.stringify({ net: q.net, routes: [...q.routes], places: q.places }); texts.set(k, s); size += s.length; most = Math.max(most, s.length); for (const p of q.places) towns.push([p[0], p[1], p[2], p[3], p[4], k, ...(p[8] ? [p[8]] : [])]); }
+  towns.sort((x, y) => y[4] - x[4]); fs.writeFileSync(path.join(out, 'streken.json'), JSON.stringify({ squares: [...squares.keys()], files: bundle(path.join(out, 'streek'), texts), places: towns })); log(squares.size, 'squares with regional routes,', (size / 1e6).toFixed(1), 'MB, the largest', (most / 1e6).toFixed(1), 'MB,', towns.length, 'more places'); }
 
 // 8. country outlines
 const land = [];
