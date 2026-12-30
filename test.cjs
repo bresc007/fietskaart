@@ -13,4 +13,7 @@ near(sum(1e9), 85000);
 near(E.path(G, R, 4, 1).reduce((s, [i, a, b]) => s + Math.abs(b - a) * G.E[i].len, 0), 21000);
 near(E.path(G, R, 3, .5).reduce((s, [i, a, b]) => s + Math.abs(b - a) * G.E[i].len, 0), 29000);
 assert.equal(E.reach(G, { e: 0, t: .4 }, 1).D[4], Infinity); // national routes off
+// a shared journey (kind 5) links the island, and only while the loose pieces may be joined
+const J = E.build([[4, 5, 70000, 8, 5, [2], pl([[50.2, 5.2], [51, 6]])]], G);
+near(E.reach(J, { e: 0, t: .4 }, 15).D[5], 91000); assert.equal(E.reach(J, { e: 0, t: .4 }, 7).D[5], Infinity); assert.equal(E.nearest(J, E.mx(5.6), E.my(50.6), .001, 15), null);
 console.log('engine ok');

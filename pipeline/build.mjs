@@ -65,7 +65,7 @@ segments(false); // the signposted routes first: they must hang together without
 const TRACK = 7, SKETCH = 8, NEARBY = 1500, AWAY = 50000; let journeys = 0;
 if (a.reizen) {
   const cell = 0.02, key = (y, x) => Math.floor(y / cell) * 100000 + Math.floor(x / cell), grid = new Map(), put = i => { const k = key(lat[i], lon[i]); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-1) !== i) g.push(i); };
-  for (let i = 0; i < sa.length; i++) { put(sa[i]); put(sb[i]); }
+  for (const w of ways.values()) w.n.forEach(put); // the junction networks count here too
   const beside = (y, x) => { let b = [NEARBY, -1]; const w = Math.ceil(NEARBY / (cell * 111320 * Math.max(.05, Math.cos(y * rad)))); for (let dy = -1; dy <= 1; dy++) for (let dx = -w; dx <= w; dx++) for (const i of grid.get(key(y + dy * cell, x + dx * cell)) || []) { const d = hav(y, x, lat[i], lon[i]); if (d < b[0]) b = [d, i]; } return b; };
   const decode = s => { const o = []; let i = 0, y = 0, x = 0; const n = () => { let r = 0, b, k = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << k; k += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += n(); x += n(); o.push([y / 1e4, x / 1e4]); } return o; };
   for (const j of JSON.parse(fs.readFileSync(a.reizen)).reizen) {

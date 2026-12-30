@@ -46,3 +46,12 @@ Haal de reis uit de lijst, voer de import opnieuw uit en publiceer `site/reizen.
 - Details kleiner dan 60 meter.
 
 Een track toont wat iemand ooit reed. Hij zegt niet of een weg of grens nu open of veilig is. Dat staat ook op de kaart.
+
+## In het bereik van de slider
+
+    node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site --reizen site/reizen.json
+
+Met `--reizen` tellen de stukken mee die minstens 50 km ver van elke bewegwijzerde route liggen. Ze komen als soort 5 (track) of als
+soort 3 met een routenummer (schets) in `net.json`, en de reis zelf staat in `routes.json`. Rechte sprongen blijven alleen over waar
+niets anders is. Zonder `--reizen` is alles zoals vroeger. Bevat `reizen.json` reizen zonder licentie, dan zitten die tracks ook in
+`net.json` en `places.json`: zet die bestanden dan niet in git en niet in een release. Een reis weghalen betekent dus ook de kaart opnieuw bouwen.
