@@ -6,3 +6,4 @@ planet-work/
 site/*.json
 site/teken/*
 !site/teken/50.5_3.json
+__pycache__/

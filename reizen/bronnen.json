@@ -1,0 +1,30 @@
+[
+  {
+    "id": "swen-2010",
+    "titel": "Rondreis door Nederland en Noord-Duitsland",
+    "maker": "Alexander Swen en familie",
+    "website": "https://github.com/aswen",
+    "bron": "https://github.com/aswen/gpx/tree/master/history",
+    "licentie": "CC0-1.0",
+    "bewijs": "https://github.com/aswen/gpx/blob/1232d961f56ab65934d6622595ec7a33fcdc34ca/LICENSE",
+    "gecontroleerd": "2026-12-30",
+    "jaar": 2010,
+    "git": "https://github.com/aswen/gpx",
+    "commit": "1232d961f56ab65934d6622595ec7a33fcdc34ca",
+    "sporen": [{ "pad": "history/201007 fietsvakantie.gpx", "vervoer": "fiets" }]
+  },
+  {
+    "id": "swen-2011",
+    "titel": "Rondreis door Oost- en Zuid-Nederland",
+    "maker": "Alexander Swen en familie",
+    "website": "https://github.com/aswen",
+    "bron": "https://github.com/aswen/gpx/tree/master/history",
+    "licentie": "CC0-1.0",
+    "bewijs": "https://github.com/aswen/gpx/blob/1232d961f56ab65934d6622595ec7a33fcdc34ca/LICENSE",
+    "gecontroleerd": "2026-12-30",
+    "jaar": 2011,
+    "git": "https://github.com/aswen/gpx",
+    "commit": "1232d961f56ab65934d6622595ec7a33fcdc34ca",
+    "sporen": [{ "pad": "history/201107 fietsvakantie.gpx", "vervoer": "fiets" }]
+  }
+]

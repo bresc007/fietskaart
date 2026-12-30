@@ -3,15 +3,16 @@ const Engine = (() => {
   const RAD = Math.PI / 180, mx = lon => (lon + 180) / 360, my = lat => (1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2;
   const unmy = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / RAD;
   function decode(s) { const o = []; let i = 0, y = 0, x = 0; const n = () => { let r = 0, b, k = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << k; k += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += n(); x += n(); o.push(mx(x / 1e4), my(y / 1e4)); } return new Float64Array(o); }
-  // rows: [u, v, metres, level mask, kind (1 ferry, 2 bridged gap, 3 link without a route), route ids, polyline]
-  function build(rows) {
-    const m = rows.length; let n = 0; const E = rows.map(r => { n = Math.max(n, r[0] + 1, r[1] + 1); const p = decode(r[6]), c = new Float64Array(p.length / 2); let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
+  // rows: [u, v, metres, level mask, kind (1 ferry, 2 bridged gap, 3 link without a route, 4 the same, not needed once the junctions are loaded), route ids, polyline]
+  // more: rows that come on top of an earlier network
+  function build(rows, more) {
+    let n = more ? more.n : 0; const add = rows.map(r => { n = Math.max(n, r[0] + 1, r[1] + 1); const p = decode(r[6]), c = new Float64Array(p.length / 2); let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
       for (let i = 0; i < p.length; i += 2) { if (i) { const k = 1 / Math.cosh(Math.PI * (1 - 2 * p[i + 1])); c[i / 2] = c[i / 2 - 1] + Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]) * k; } x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
-      const t = c[c.length - 1] || 1; for (let i = 0; i < c.length; i++) c[i] /= t; return { u: r[0], v: r[1], len: r[2], lv: r[3], f: r[4], r: r[5], p, c, box: [x0, y0, x1, y1] }; });
+      const t = c[c.length - 1] || 1; for (let i = 0; i < c.length; i++) c[i] /= t; return { u: r[0], v: r[1], len: r[2], lv: r[3], f: r[4], r: r[5], p, c, box: [x0, y0, x1, y1] }; }), E = more ? more.E.concat(add) : add, m = E.length;
     const head = new Int32Array(n + 1); for (const e of E) { head[e.u + 1]++; head[e.v + 1]++; } for (let i = 0; i < n; i++) head[i + 1] += head[i];
     const at = head.slice(), list = new Int32Array(2 * m); E.forEach((e, i) => { list[at[e.u]++] = i; list[at[e.v]++] = i; }); return { E, n, head, list };
   }
-  const open = (e, mask) => e.f === 2 || (e.f === 3 ? (mask & 8) > 0 : (e.lv & mask) > 0);
+  const open = (e, mask) => e.f === 2 || (e.f >= 3 ? (mask & 8) > 0 && !(e.f === 4 && mask & 16) : (e.lv & mask) > 0);
   // Shortest distance from a point on an edge to every junction.
   function reach(G, s, mask) {
     const D = new Float64Array(G.n).fill(Infinity), via = new Int32Array(G.n).fill(-1), hd = [], hn = [];

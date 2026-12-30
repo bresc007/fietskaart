@@ -16,7 +16,7 @@ Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes 
 
 Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 33 GB, of enkele landen met `--only netherlands,belgium`). `pipeline/fetch.mjs` haalt dezelfde routes via Overpass. Dat is handig voor een klein gebied (`--bbox`), niet voor commercieel gebruik of heel Europa.
 
-Zonder `--world` blijft het bij Europa. `--junctions` haalt de knooppuntnetwerken op, voor de volgende stap. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
+Zonder `--world` blijft het bij Europa. Een tweede keer met `--junctions` haalt de knooppuntnetwerken op. `build.mjs` neemt standaard België, Nederland en Frankrijk (`--junctions Belgium,Netherlands,France`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
 
 ## Teken je rit
 
@@ -34,6 +34,10 @@ De pagina laadt alleen de kaartvakken rond het vertrekpunt. De zoekmethode staat
 
 Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en bruggen kloppen niet precies. De zoekmethode bekijkt niet elke mogelijke rit. Kasseien en verkeer tellen niet mee.
 
+## Fietsreizen van anderen
+
+Lange reizen die mensen zelf reden en onder een open licentie deelden, als aparte laag met een link naar de maker en de bron. `python3 pipeline/reizen.py` maakt `site/reizen.json` uit [reizen/bronnen.json](reizen/bronnen.json). Hoe je een reis toevoegt en wanneer dat mag, staat in [reizen/README.md](reizen/README.md).
+
 ## Bestanden
 
 - `pipeline/`: routes ophalen en omzetten naar een netwerk (`net.json`, `routes.json`, `places.json`, `land.json`, `meta.json`)
@@ -41,6 +45,8 @@ Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en 
 - `site/app.js`, `site/index.html`: de kaart
 
 Elke route verwijst door naar haar bron: haar eigen website, of anders haar pagina op OpenStreetMap.
+
+De kaart biedt `window.Kaart` aan voor extra lagen, zoals `site/reizen.js`.
 
 ## Grenzen van deze POC
 
@@ -60,4 +66,4 @@ De code valt onder de [GNU AGPL, versie 3](LICENSE). Je mag ze gratis gebruiken,
 
 Wil je de code gebruiken zonder je eigen code open te zetten? Dan is een aparte betaalde licentie mogelijk. Vraag ernaar via een [issue](https://github.com/bresc007/fietskaart/issues).
 
-De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.json`) vallen daar niet onder. Routes: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). Plaatsen: GeoNames, CC BY. Landsgrenzen: Natural Earth, publiek domein.
+De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.json`) vallen daar niet onder. Routes: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). Plaatsen: GeoNames, CC BY. Landsgrenzen: Natural Earth, publiek domein. Fietsreizen (`reizen.json`): elke reis heeft een eigen maker en licentie, vermeld op de kaart en in `reizen/bronnen.json`.
