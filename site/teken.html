@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>Teken je rit</title>
+<meta name="claude:search" content="Cycling route finder driven by a sketch. A person picks a start on a relief map, sets a distance, draws a height profile by hand and gets the rides over the signposted cycle node network that match the drawing best, with distance, climbing, node numbers and GPX. Shaded relief map with a drawing strip below; elevation profile route search.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14171c);--net:light-dark(#7d8590,#7b8594);--ink:light-dark(#15181d,#f1f3f5);--soft:light-dark(#555c66,#a9b1bc);--line:light-dark(#c9cdd2,#3b424d);--near:light-dark(#c4162a,#ff5a5f);--path:light-dark(#003399,#7fb0ff);--draw:light-dark(#e3c9a4,#5d4c39);--panel:light-dark(#fff,#1c2027)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Overpass,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+nav{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+nav a{padding:12px 10px 9px;min-height:44px;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);font-weight:800;border-color:var(--near)}
+#maps{position:relative;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+#hint{position:absolute;top:10px;left:12px;max-width:calc(100% - 80px);margin:0;padding:7px 12px;background:var(--panel);border:1px solid var(--line);font-size:15px;pointer-events:none}
+#zoom{position:absolute;right:12px;top:10px;display:grid;background:var(--panel);border:1px solid var(--line)}#zoom button{width:44px;height:44px;border:0;background:none;font-size:22px}
+#foot{position:absolute;right:0;bottom:0;background:var(--panel);padding:2px 8px;font-size:13px;color:var(--soft)}#foot a{color:inherit}
+#panel{border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:260px minmax(0,1fr) 300px;grid-template-areas:"set draw res";gap:0 24px;padding:12px 16px}
+#set{grid-area:set}#pro{grid-area:draw}#res{grid-area:res}
+button{font:inherit;color:inherit;cursor:pointer}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--path);outline-offset:-2px}
+.big{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.big strong{font-size:34px;line-height:1.1;font-weight:800;color:var(--near)}.big span{font-size:15px;color:var(--soft)}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--near)}
+.seg{display:flex;border:1px solid var(--line)}.seg label{flex:1;position:relative;text-align:center}.seg input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.seg span{display:block;padding:10px 4px 7px;min-height:42px;font-size:15px}.seg input:checked+span{background:var(--ink);color:var(--bg);font-weight:600}.seg input:focus-visible+span{outline:3px solid var(--path)}
+.row{display:flex;justify-content:space-between;font-size:15px;margin-top:10px}.row output{font-weight:600}
+#prof{display:block;width:100%;height:190px;touch-action:none;cursor:crosshair}
+#pre{display:flex;gap:6px;overflow-x:auto;margin-top:4px}#pre button{flex:none;border:1px solid var(--line);background:none;min-height:44px;padding:4px 12px;font-size:15px}#pre #undo{margin-left:auto}
+#res h2{font-size:20px;line-height:1.15;margin:0 0 2px;font-weight:800}#res p{margin:0;font-size:15px}#res .dim{color:var(--soft)}
+#alts{display:flex;gap:6px;margin-bottom:8px}#alts button{flex:1;border:1px solid var(--line);background:none;min-height:44px;padding:4px 6px;font-size:15px}#alts button[aria-pressed=true]{background:var(--path);color:var(--bg);border-color:var(--path);font-weight:600}
+#nums{max-height:4.2em;overflow:auto;margin:6px 0 8px!important;font-weight:600;overflow-wrap:anywhere}
+.act{display:flex;gap:8px}.act button{flex:1;border:1px solid var(--path);background:none;color:var(--path);font-weight:600;min-height:44px;padding:4px 8px;font-size:15px}
+[hidden]{display:none!important}
+@media(max-width:1000px){#panel{grid-template-columns:230px minmax(0,1fr);grid-template-areas:"draw draw" "set res";gap:10px 20px}#prof{height:150px}}
+@media(max-width:600px){#zoom{display:none}#hint{max-width:calc(100% - 24px)}nav{padding:0 6px}nav a{font-size:15px}
+#panel{grid-template-columns:minmax(0,1fr);grid-template-areas:"set" "draw" "res";gap:6px;padding:8px 12px;max-height:58vh;overflow-y:auto}#prof{height:130px}#foot{font-size:13px;white-space:nowrap;left:0;overflow-x:auto}#hint{padding:5px 10px}
+#set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}#set .big{align-items:center}#set .big strong{font-size:28px}#set .seg{order:-1;align-self:center}#set .dist{order:-2}#set .row{margin:4px 0 0}#set .rad{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center}#set .rad .row{gap:8px}input[type=range]{height:32px}}
+</style></head><body>
+<nav aria-label="Kaarten"><a href="index.html">Hoe ver raak ik?</a><a href="#" aria-current="page">Teken je rit</a></nav>
+<div id="maps"><canvas id="map" aria-label="Reliëfkaart met het knooppuntennetwerk. Tik om je vertrekpunt te kiezen."></canvas>
+<p id="hint">Kaart laden…</p>
+<div id="zoom"><button id="zin" aria-label="Inzoomen">+</button><button id="zout" aria-label="Uitzoomen">−</button></div>
+<div id="foot">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://www.geonames.org">GeoNames</a>, hoogte: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>, <a href="https://github.com/bresc007/fietskaart">Broncode</a></div></div>
+<div id="panel">
+<section id="set" aria-label="Instellingen">
+<div class="dist"><label class="big" for="dist"><strong id="distO"></strong><span id="timeO"></span></label><input id="dist" type="range" min="10" max="80" step="1" value="40"></div>
+<div class="seg" role="radiogroup" aria-label="Soort rit"><label><input type="radio" name="kind" id="loop" checked><span>Lus</span></label><label><input type="radio" name="kind" id="line"><span>Enkele rit</span></label></div>
+<div class="rad"><label class="row" for="rad"><span>Vertrek</span><output id="radO"></output></label><input id="rad" type="range" min="0" max="10" step="1" value="3"></div>
+</section>
+<section id="pro" aria-label="Hoogteprofiel tekenen"><canvas id="prof" role="img" aria-label="Tekenvlak voor je hoogteprofiel"></canvas><div id="pre"></div></section>
+<section id="res" aria-live="polite"><div id="alts"></div><h2 id="rt">Teken een hoogteprofiel</h2><p id="rs"></p><p id="rd" class="dim"></p><p id="nums"></p><div class="act" hidden><button id="copy">Kopieer knooppunten</button><button id="gpx" hidden>Bewaar GPX</button></div></section>
+</div>
+<script src="match.js"></script><script src="teken.js"></script></body></html>
