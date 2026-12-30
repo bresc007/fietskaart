@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#14171c);--land:light-dark(#d5d8dc,#343a44);--net:light-dark(#b9bec5,#4d5562);--ink:light-dark(#15181d,#f1f3f5);--soft:light-dark(#555c66,#a9b1bc);--line:light-dark(#c9cdd2,#3b424d);--near:light-dark(#8c0f1f,#ff5a5f);--far:light-dark(#f0905c,#8a4a3a);--path:light-dark(#003399,#7fb0ff);--panel:light-dark(#fff,#1c2027)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14171c);--land:light-dark(#d5d8dc,#343a44);--net:light-dark(#b9bec5,#4d5562);--ink:light-dark(#15181d,#f1f3f5);--soft:light-dark(#555c66,#a9b1bc);--line:light-dark(#c9cdd2,#3b424d);--near:light-dark(#8c0f1f,#ff5a5f);--d1:light-dark(#a8102a,#e03a48);--d2:light-dark(#de7a10,#d78426);--d3:light-dark(#00784a,#168a50);--d4:light-dark(#2f93dc,#4f9be6);--d5:light-dark(#b8328f,#cc4fa8);--d6:light-dark(#9c8a00,#a39418);--d7:light-dark(#007cab,#0f8fb0);--path:light-dark(#003399,#7fb0ff);--panel:light-dark(#fff,#1c2027)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -30,8 +30,7 @@ button,select{font:inherit;color:inherit;cursor:pointer}
 .set label,.set output{font-size:15px}.set output{text-align:right;font-weight:600}
 input[type=range]{width:100%;height:40px;margin:0;accent-color:var(--near)}
 .nets{display:flex;flex-wrap:wrap;gap:0 16px}.nets label{display:flex;gap:7px;align-items:center;min-height:40px;font-size:15px}.nets input{width:19px;height:19px;accent-color:var(--near)}
-#ramp{height:8px;background:linear-gradient(90deg,var(--near),var(--far));margin:8px 0 2px}
-.ends{display:flex;justify-content:space-between}
+#days{list-style:none;display:flex;gap:2px;margin:0 0 6px;padding:0;font-size:13px;line-height:1.5;color:var(--soft)}#days li{flex:1 0 auto;border-top:8px solid;white-space:nowrap}
 summary{cursor:pointer;min-height:44px;padding-top:12px;margin-bottom:-10px;font-size:15px;color:var(--soft)}
 #trip{position:fixed;right:12px;bottom:34px;width:min(350px,calc(100% - 24px));max-height:46%;overflow:auto;background:var(--panel);border:1px solid var(--line);padding:12px 14px}
 #trip h2{font-size:22px;line-height:1.1;margin:0 40px 4px 0}#trip b{font-size:19px;color:var(--path)}
@@ -48,14 +47,13 @@ summary{cursor:pointer;min-height:44px;padding-top:12px;margin-bottom:-10px;font
 <div id="side">
 <section id="find"><input id="q" type="search" placeholder="Zoek een vertrekplaats" aria-label="Zoek een vertrekplaats" autocomplete="off"><ul id="hits"></ul></section>
 <section><h1 id="name">Fietskaart</h1>
-<label for="dist" class="far"><strong id="distO"></strong><span id="timeO"></span></label><input id="dist" type="range" min="0" value="0" aria-label="Afstand">
+<label for="dist" class="far"><strong id="distO"></strong><span id="timeO"></span></label><input id="dist" type="range" min="0" value="0" aria-label="Afstand"><ol id="days" aria-label="Kleur per dag"></ol>
 <p id="sum" aria-live="polite">Routes laden…</p><small id="more" hidden>Knooppunten laden…</small>
 <details id="opts"><summary>Instellingen</summary>
 <div class="set"><label for="hours">Uur per dag</label><input id="hours" type="range" min="1" max="12"><output id="hoursO"></output>
 <label for="speed">Snelheid</label><input id="speed" type="range" min="3" max="35"><output id="speedO"></output></div>
 <div class="nets"><label><input type="checkbox" id="n1" checked>EuroVelo</label><label><input type="checkbox" id="n2" checked>LF en nationale routes</label><label id="n4l"><input type="checkbox" id="n4" checked>Knooppunten</label></div>
 <div class="nets"><label><input type="checkbox" id="n8" checked>Losse stukken en continenten verbinden</label></div>
-<div id="ramp"></div><div class="ends"><small>dag 1</small><small id="rampE"></small></div>
 <small>Een stippellijn is een sprong zonder bewegwijzerde route, in vogelvlucht. Sprongen en overzetboten tellen mee als fietsafstand. Fietstijd zonder pauzes of hoogtemeters.</small></details></section>
 </div>
 <div id="zoom"><button id="zin" aria-label="Inzoomen">+</button><button id="zout" aria-label="Uitzoomen">−</button></div>
