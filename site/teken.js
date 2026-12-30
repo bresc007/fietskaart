@@ -64,7 +64,7 @@ const spot = (b, m) => { const l = b.line; let i = 1; while (i < l.length - 1 &&
 function show() {
   const d = D(), r = +$('rad').value; $('distO').textContent = $('dist').value + ' km'; $('timeO').textContent = '± ' + time(d); $('radO').textContent = r ? `binnen ${r} km` : 'exact hier'; $('hint').textContent = start < 0 ? 'Kaart laden…' : `Vertrek: ${label(start)}, ${near(start)}` + (W > 600 ? '. Tik op de kaart om te verplaatsen.' : ''); $('undo').disabled = !undo.length;
   const b = best[pick]; $('alts').replaceChildren(...best.map((q, i) => { const e = document.createElement('button'); e.textContent = ['Beste', 'Tweede', 'Derde'][i]; e.setAttribute('aria-pressed', i === pick); e.onclick = () => { pick = i; show(); fit(); paint(); }; return e; }));
-  document.querySelector('.act').hidden = !b; $('nums').textContent = b ? b.nodes.join(' – ') : '';
+  document.querySelector('.act').hidden = !b; $('nums').textContent = b ? b.nodes.join(' – ') : ''; $('plan').hidden = !b; if (b) { const n = Math.max(2, Math.round(b.len / 2000)); $('plan').href = Delen.planner(Array.from({ length: n + 1 }, (_, i) => spot(b, b.len * i / n)).map(([x, y]) => [x * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / RAD])); }
   if (wait) { $('rt').textContent = 'Kaart laden'; $('rs').textContent = $('rd').textContent = ''; return; }
   if (busy && part < 1) { $('rt').textContent = `Zoeken, ${Math.round(part * 100)}%`; if (!b) { $('rs').textContent = $('rd').textContent = ''; } return; }
   if (!b) { $('rt').textContent = 'Geen rit gevonden'; $('rs').textContent = 'Kies een andere afstand of een ruimer vertrek.'; $('rd').textContent = ''; return; }

@@ -4,6 +4,8 @@ Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes 
 
 > **Status:** eerste versie, met echte routes uit OpenStreetMap.
 
+Dit is een open project van Dinsdag XYZ, Brecht Soenen. Feedback en ideeën zijn welkom, via de knop Feedback op de kaart of als [issue](https://github.com/bresc007/fietskaart/issues).
+
 ## Opbouwen
 
     npm install
@@ -16,7 +18,7 @@ Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes 
 
 Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 33 GB, of enkele landen met `--only netherlands,belgium`). `pipeline/fetch.mjs` haalt dezelfde routes via Overpass. Dat is handig voor een klein gebied (`--bbox`), niet voor commercieel gebruik of heel Europa.
 
-Zonder `--world` blijft het bij Europa. Een tweede keer met `--junctions` haalt de knooppuntnetwerken op. `build.mjs` neemt standaard België, Nederland en Frankrijk (`--junctions Belgium,Netherlands,France`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
+Zonder `--world` blijft het bij Europa. Een tweede keer met `--junctions` haalt de knooppuntnetwerken op. `build.mjs` neemt standaard België, Nederland, Frankrijk en Duitsland (`--junctions Belgium,Netherlands,France,Germany`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
 
 ## Teken je rit
 
