@@ -5,7 +5,7 @@ never stored whole. Restartable: finished chunks are kept in --work.
   python3 pipeline/fetch_planet.py --mode bike --out raw [--regional] [--key planet/pbf/2026/planet-261221.osm.pbf]
 The planet file is sorted: nodes, ways, relations. It is read back to front: relations, their ways, their nodes.
 """
-import argparse, gc, gzip, json, multiprocessing, os, pickle, re, struct, subprocess, sys, time, urllib.request
+import argparse, gc, gzip, itertools, json, multiprocessing, os, pickle, re, struct, subprocess, sys, time, urllib.request
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import osmium
 from osmium.osm import NODE, WAY, RELATION
@@ -140,7 +140,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--mode', default='bike'); p.add_argument('--out', default='raw'); p.add_argument('--work', default='planet-work')
     p.add_argument('--regional', action='store_true'); p.add_argument('--world', action='store_true')
-    p.add_argument('--junctions', action='store_true', help='only the numbered junction networks (knooppunten), with the junctions themselves'); p.add_argument('--key'); p.add_argument('--procs', type=int, default=(os.cpu_count() or 4) * 2 + 2)
+    p.add_argument('--junctions', action='store_true', help='only the numbered junction networks (knooppunten), with the junctions themselves')
+    p.add_argument('--both', action='store_true', help='the signposted routes and the junction networks in one pass, as two files'); p.add_argument('--print-key', action='store_true', help='only name the newest planet file'); p.add_argument('--key'); p.add_argument('--procs', type=int, default=(os.cpu_count() or 4) * 2 + 2)
     p.add_argument('--stop-after', choices=['r', 'w'])
     a = p.parse_args(); os.makedirs(a.out, exist_ok=True); os.makedirs(a.work, exist_ok=True)
     if not a.key:
@@ -149,9 +150,10 @@ def main():
             x = urllib.request.urlopen(f'{BUCKET}?list-type=2&prefix=planet/pbf/{y}/').read().decode(); keys += re.findall(r'<Key>([^<]*planet-\d+\.osm\.pbf)</Key>', x)
             if keys: break
         a.key = max(keys)
+    if a.print_key: return print(a.key)
     url = BUCKET + a.key
     size = int(urllib.request.urlopen(urllib.request.Request(url, method='HEAD')).headers['Content-Length'])
-    wd = os.path.join(a.work, os.path.basename(a.key).split('.')[0] + '-' + a.mode + ('-junctions' if a.junctions else '-regional' if a.regional else '')); os.makedirs(wd, exist_ok=True)
+    wd = os.path.join(a.work, os.path.basename(a.key).split('.')[0] + '-' + a.mode + ('-both' if a.both else '-junctions' if a.junctions else '-regional' if a.regional else '')); os.makedirs(wd, exist_ok=True)
     route, nets, reg, ref = MODES[a.mode]
     bf = os.path.join(wd, 'bounds.json')
     if not os.path.exists(bf):
@@ -159,8 +161,8 @@ def main():
     wb, rb = json.load(open(bf)); print(f'{a.key}: {size / 1e9:.1f} GB, ways from {wb / 1e9:.1f}, relations from {rb / 1e9:.1f}', flush=True)
     rels = {i: (t, m) for i, t, m in stage('r', rb, size, url, size, route, wd, None, a.procs)}
     pickle.dump(rels, open(os.path.join(wd, 'relations.pickle'), 'wb'))
-    def wanted(t):
-        if a.junctions: return t.get('network') == reg and t.get('network:type') == 'node_network' and t.get('route') == route
+    def wanted(t, junctions):
+        if junctions: return t.get('network') == reg and t.get('network:type') == 'node_network' and t.get('route') == route
         return t.get('network') in nets or t.get('network') == reg and bool(ref.search(t.get('ref', ''))) or (a.regional and t.get('network') == reg and t.get('network:type') != 'node_network')
     # A long route is often a superroute whose stages are relations of their own, so members are followed down.
     def down(i, seen):
@@ -169,46 +171,52 @@ def main():
         for k, r, role in rels[i][1]:
             if k == 'w': yield r
             else: yield from down(r, seen)
-    sel = []
-    for i, (t, m) in rels.items():
-        if t.get('type') in ('route', 'superroute') and t.get('state') != 'proposed' and wanted(t):
-            w = list(dict.fromkeys(down(i, set())))
-            if w: sel.append((i, t, w))
-    # Stages of a superroute with the same ref are the same route, so only the whole is kept.
-    ev = re.compile(r'EuroVelo\s*(\d+)', re.I)
-    def same(p, c):
-        x, y = (ev.search(' '.join((t.get('ref', ''), t.get('name', ''), t.get('cycle_network', '')))) for t in (p, c))
-        if x or y: return bool(x and y and x[1] == y[1])
-        return not p.get('ref') or not c.get('ref') or p['ref'] == c['ref']
-    chosen, stages = {i: t for i, t, _ in sel}, set()
-    for i, t, _ in sel:
-        if t.get('type') == 'superroute':
-            seen = set(); list(down(i, seen)); stages |= {c for c in seen if c != i and c in chosen and same(t, chosen[c])}
-    sel = [x for x in sel if x[0] not in stages]
-    want = {w for _, _, ws in sel for w in ws}; print(len(rels), 'relations,', len(sel), 'kept,', len(want), 'ways', flush=True)
+    def select(junctions):
+        sel = []
+        for i, (t, m) in rels.items():
+            if t.get('type') in ('route', 'superroute') and t.get('state') != 'proposed' and wanted(t, junctions):
+                w = list(dict.fromkeys(down(i, set())))
+                if w: sel.append((i, t, w))
+        # Stages of a superroute with the same ref are the same route, so only the whole is kept.
+        ev = re.compile(r'EuroVelo\s*(\d+)', re.I)
+        def same(p, c):
+            x, y = (ev.search(' '.join((t.get('ref', ''), t.get('name', ''), t.get('cycle_network', '')))) for t in (p, c))
+            if x or y: return bool(x and y and x[1] == y[1])
+            return not p.get('ref') or not c.get('ref') or p['ref'] == c['ref']
+        chosen, stages = {i: t for i, t, _ in sel}, set()
+        for i, t, _ in sel:
+            if t.get('type') == 'superroute':
+                seen = set(); list(down(i, seen)); stages |= {c for c in seen if c != i and c in chosen and same(t, chosen[c])}
+        return [x for x in sel if x[0] not in stages]
+    sets = {j: select(j) for j in ([False, True] if a.both else [a.junctions])}
+    want = {w for sel in sets.values() for _, _, ws in sel for w in ws}; print(len(rels), 'relations,', sum(map(len, sets.values())), 'kept,', len(want), 'ways', flush=True)
     if a.stop_after == 'r': return
     ways = list(stage('w', wb, min(size, rb + CHUNK), url, size, route, wd, want, a.procs)); nodes = {n for _, ns, _ in ways for n in ns}
     print(len(ways), 'of', len(want), 'ways found,', len(nodes), 'nodes needed', flush=True)
     if a.stop_after == 'w': return
     s, w0, n0, e = (-90, -180, 90, 180) if a.world else BBOX
     loc, numbered = {}, []
-    for i, la, lo, *n in stage('n', 0, min(size, wb + CHUNK), url, size, route, wd, nodes, a.procs, reg + '_ref' if a.junctions else None):
+    for i, la, lo, *n in stage('n', 0, min(size, wb + CHUNK), url, size, route, wd, nodes, a.procs, reg + '_ref' if a.junctions or a.both else None):
         if n: numbered.append({'type': 'node', 'id': i, 'lat': la, 'lon': lo, 'ref': n[0]})
         else: loc[i] = (la, lo)
     numbered = list({n['id']: n for n in numbered if s <= n['lat'] <= n0 and w0 <= n['lon'] <= e}.values())
     print(len(loc), 'of', len(nodes), 'nodes found', flush=True)
-    els, have = [], set()
-    for i, ns, r in ways:
-        g = [loc.get(x) for x in ns]
-        if any(q and s <= q[0] <= n0 and w0 <= q[1] <= e for q in g):
-            have.add(i); els.append({'type': 'way', 'id': i, 'nodes': ns, 'geometry': [q and {'lat': q[0], 'lon': q[1]} for q in g], 'tags': {'route': r} if r else {}})
-    rel = [{'type': 'relation', 'id': i, 'tags': t, 'members': [{'type': 'way', 'ref': x} for x in w if x in have]} for i, t, w in sel]
-    rel = [r for r in rel if r['members']]
-    d = re.search(r'planet-(\d\d)(\d\d)(\d\d)', a.key).groups(); f = os.path.join(a.out, 'planet-junctions.json.gz' if a.junctions else 'planet.json.gz')
-    with gzip.open(f + '.tmp', 'wt', compresslevel=4) as h: # one element per line, so build.mjs can stream it
-        h.write('{"osm3s":{"timestamp_osm_base":"20%s-%s-%sT00:00:00Z"},"elements":[\n' % d)
-        h.write(',\n'.join(json.dumps(x, separators=(',', ':')) for x in rel + els + numbered)); h.write('\n]}\n')
-    os.replace(f + '.tmp', f); print(len(rel), 'routes,', len(els), 'ways,', len(numbered), 'numbered junctions,', f'{os.path.getsize(f) / 1e6:.0f} MB', flush=True)
+    d = re.search(r'planet-(\d\d)(\d\d)(\d\d)', a.key).groups()
+    for junctions, sel in sets.items():
+        els, have, mine = [], set(), {w for _, _, ws in sel for w in ws}
+        for i, ns, r in ways:
+            if i not in mine: continue
+            g = [loc.get(x) for x in ns]
+            if any(q and s <= q[0] <= n0 and w0 <= q[1] <= e for q in g):
+                have.add(i); els.append({'type': 'way', 'id': i, 'nodes': ns, 'geometry': [q and {'lat': q[0], 'lon': q[1]} for q in g], 'tags': {'route': r} if r else {}})
+        rel = [{'type': 'relation', 'id': i, 'tags': t, 'members': [{'type': 'way', 'ref': x} for x in w if x in have]} for i, t, w in sel]
+        rel = [r for r in rel if r['members']]; dots = numbered if junctions else []
+        f = os.path.join(a.out, 'planet-junctions.json.gz' if junctions else 'planet.json.gz')
+        with gzip.open(f + '.tmp', 'wt', compresslevel=4) as h: # one element per line, so build.mjs can stream it
+            h.write('{"osm3s":{"timestamp_osm_base":"20%s-%s-%sT00:00:00Z"},"elements":[\n' % d)
+            for k, x in enumerate(itertools.chain(rel, els, dots)): h.write((',\n' if k else '') + json.dumps(x, separators=(',', ':')))
+            h.write('\n]}\n')
+        os.replace(f + '.tmp', f); print(len(rel), 'routes,', len(els), 'ways,', len(dots), 'numbered junctions,', f'{os.path.getsize(f) / 1e6:.0f} MB', flush=True)
 
 if __name__ == '__main__':
     main()

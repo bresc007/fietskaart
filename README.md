@@ -8,7 +8,7 @@ Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes 
 
     npm install
     pip install osmium
-    python3 pipeline/fetch_planet.py --mode bike --world --out raw   # alle routes in één keer, streamt ongeveer 95 GB
+    python3 pipeline/fetch_planet.py --mode bike --world --both --out raw   # routes en knooppunten in één keer, streamt ongeveer 95 GB
     node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site
     node test.cjs
 
@@ -16,7 +16,22 @@ Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes 
 
 Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 33 GB, of enkele landen met `--only netherlands,belgium`). `pipeline/fetch.mjs` haalt dezelfde routes via Overpass. Dat is handig voor een klein gebied (`--bbox`), niet voor commercieel gebruik of heel Europa.
 
-Zonder `--world` blijft het bij Europa. Een tweede keer met `--junctions` haalt de knooppuntnetwerken op. `build.mjs` neemt standaard België, Nederland en Frankrijk (`--junctions Belgium,Netherlands,France`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
+Zonder `--world` blijft het bij Europa. Zonder `--both` krijg je alleen de routes, met `--junctions` alleen de knooppuntnetwerken. `build.mjs` neemt standaard België, Nederland en Frankrijk (`--junctions Belgium,Netherlands,France`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
+
+## Data per land, automatisch
+
+De workflow [Fietsdata per land](.github/workflows/fietsdata.yml) kijkt elke maandag en donderdag of OpenStreetMap een nieuw wereldbestand heeft. Zo ja, dan haalt hij de routes en knooppunten van alle landen op en zet hij ze als [release](https://github.com/bresc007/fietskaart/releases) klaar:
+
+- `BE-routes.json.gz` en `BE-knooppunten.json.gz`: de data van één land, ook door `build.mjs` te lezen als `planet.json.gz` en `planet-junctions.json.gz`
+- `overzicht.md` en `overzicht.json`: wat elk land heeft, eerst Europa, dan de buurlanden, dan verder weg
+- `kaart.tar.gz`: de bestanden voor `site/`
+- `planet.json.gz` en `planet-junctions.json.gz`: alles samen
+
+Verliest een land meer dan 10% van zijn kilometers of knooppunten, dan wordt het een pre-release en komt er een issue. De vorige goede data blijft dan de nieuwste release. Zelf draaien: `node pipeline/landen.mjs --in raw --out landen --previous overzicht.json`.
+
+De workflow publiceert de kaart zelf niet. GitHub zet geplande workflows uit als er 60 dagen niets in de repo verandert. Een klik op "Enable workflow" zet hem weer aan.
+
+Alleen netwerken met `network=rcn` en `network:type=node_network` tellen als knooppunten. Een paar lokale netwerken, zoals dat van de stad Gent, staan als `lcn` in OpenStreetMap en ontbreken dus.
 
 ## Teken je rit (proef in de Vlaamse Ardennen)
 
