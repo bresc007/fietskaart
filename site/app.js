@@ -18,6 +18,7 @@ const move = () => { if (cost < 24 || !snapped) return draw(); clearTimeout(sett
 function line(e, t0, t1) { if (e.box[2] > 1) { const x = view.x; view.x += 1; stretch(e, t0, t1); view.x = x; } stretch(e, t0, t1); } // over the date line: at both edges of the map
 function stretch(e, t0, t1) { // part of an edge, skipping points closer than 1.5 px
   const back = t0 > t1, a = Math.min(t0, t1), b = Math.max(t0, t1), p = e.p; let q = a > 0 ? Engine.point(e, a) : p, X = sx(q[0]), Y = sy(q[1]); cx.moveTo(X, Y);
+  if (quick && (e.box[2] - e.box[0] + e.box[3] - e.box[1]) * view.k < 9) { q = b < 1 ? Engine.point(e, b) : p.slice(-2); return cx.lineTo(sx(q[0]), sy(q[1])); }
   for (let k = 1; k < e.c.length - 1; k++) if (e.c[k] > a && e.c[k] < b) { const x = sx(p[2 * k]), y = sy(p[2 * k + 1]); if (Math.abs(x - X) + Math.abs(y - Y) > (quick ? 5 : 1.5)) { cx.lineTo(x, y); X = x; Y = y; } }
   q = b < 1 ? Engine.point(e, b) : p.slice(-2); cx.lineTo(sx(q[0]), sy(q[1]));
 }
