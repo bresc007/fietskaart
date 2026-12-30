@@ -85,3 +85,10 @@ De code valt onder de [GNU AGPL, versie 3](LICENSE). Je mag ze gratis gebruiken,
 Wil je de code gebruiken zonder je eigen code open te zetten? Dan is een aparte betaalde licentie mogelijk. Vraag ernaar via een [issue](https://github.com/bresc007/fietskaart/issues).
 
 De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.json`) vallen daar niet onder. Routes: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). Plaatsen: GeoNames, CC BY. Landsgrenzen: Natural Earth, publiek domein. Fietsreizen (`reizen.json`): elke reis heeft een eigen maker en licentie, vermeld op de kaart en in `reizen/bronnen.json`.
+
+## Mooie routes per land
+
+`mooi/routes.json` is een met zorg gekozen lijst van goede fietsroutes per land, en per staat of regio voor grote landen. Elke route verwijst naar haar eigen site. De teksten komen uit zoekresultaten van 30 december 2026 (`gezien` zegt hoe), dus een verbetering of aanvulling via een issue of pull request is welkom. `osm` zijn de relaties in OpenStreetMap die de lijn leveren. Zo maak je de laag opnieuw:
+
+    python3 pipeline/fetch_named.py --out raw/lines.json
+    python3 pipeline/mooi.py --lines raw/lines.json

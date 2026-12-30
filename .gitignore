@@ -8,3 +8,4 @@ site/teken/*
 !site/teken/50.5_3.json
 __pycache__/
 landen/
+named-work/
