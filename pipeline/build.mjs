@@ -29,13 +29,15 @@ log(rels.size, 'relations', ways.size, 'ways', lat.length, 'nodes');
 
 // 2. routes: one entry per ref + level, so the parts of one long route count once
 const routes = [], rkey = new Map();
-for (const { t, w } of rels.values()) {
+// Where to read more about a route: its own website, else its page on OpenStreetMap. Tags are free text, so only plain https links pass.
+const site = (t, id) => { for (const k of ['website:nl', 'website', 'contact:website', 'url', 'website:en']) for (const u of (t[k] || '').split(';')) if (/^https:\/\/[\w.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(u.trim())) return u.trim(); return 'https://www.openstreetmap.org/relation/' + id; };
+for (const [id, { t, w }] of [...rels].sort((p, q) => (q[1].t.type === 'superroute') - (p[1].t.type === 'superroute') || q[1].w.length - p[1].w.length)) {
   const level = mode.level[t.network] || 4, cn = t.cycle_network || '';
   let ref = (t.ref || '').trim(); const ev = /EuroVelo\s*(\d+)/i.exec(`${ref} ${t.name || ''} ${cn}`) || (/^EV\s*(\d+)$/i.exec(ref));
   if (ev) ref = 'EV' + ev[1];
   const name = (ev ? 'EuroVelo ' + ev[1] : t.name || ref || 'Naamloze route').trim(), key = ev ? ref : level + '|' + cn + '|' + (ref || name) + '|' + (/^LF/.test(ref) ? '' : ref ? name : '');
-  let i = rkey.get(key); if (i === undefined) { i = routes.length; rkey.set(key, i); routes.push([ref, name, ev ? 1 : level]); }
-  for (const id of w) { const y = ways.get(id); if (y && !y.r.includes(i)) y.r.push(i); }
+  let i = rkey.get(key); if (i === undefined) { i = routes.length; rkey.set(key, i); routes.push([ref, name, ev ? 1 : level, ev ? 'https://en.eurovelo.com/ev' + ev[1] : site(t, id)]); }
+  for (const x of w) { const y = ways.get(x); if (y && !y.r.includes(i)) y.r.push(i); }
 }
 
 // 3. segments between raw nodes

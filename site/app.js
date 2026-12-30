@@ -1,7 +1,7 @@
 {
 const $ = i => document.getElementById(i), cv = $('map'), cx = cv.getContext('2d'), nf = new Intl.NumberFormat('nl-BE'), lands = new Intl.DisplayNames('nl', { type: 'region' });
 let G, routes, places, land, meta, start = null, R = null, trip = null, W = 0, H = 0, dpr = 1, view = { x: .518, y: .33, k: 9000 }, raf = 0, moving = 0, C = {}, placed = [], S = {};
-const store = { get() { try { return JSON.parse(localStorage.getItem('route-reach') || '{}'); } catch { return {}; } }, set() { try { localStorage.setItem('route-reach', JSON.stringify({ ...S, mode: meta.mode, at: start && start.ll, name: start && start.name })); } catch {} } };
+const store = { get() { try { return JSON.parse(localStorage.getItem('fietskaart') || '{}'); } catch { return {}; } }, set() { try { localStorage.setItem('fietskaart', JSON.stringify({ ...S, mode: meta.mode, at: start && start.ll, name: start && start.name })); } catch {} } };
 const time = m => { const min = Math.round(m / 1000 / S.speed * 60), h = Math.floor(min / 60); return h ? `${nf.format(h)} u ${String(min % 60).padStart(2, '0')}` : `${min} min`; };
 const km = m => m < 9950 ? nf.format(Math.round(m / 100) / 10) + ' km' : nf.format(Math.round(m / 1000)) + ' km', perDay = () => S.speed * S.hours * 1000, day = m => Math.max(1, Math.ceil(m / perDay() - 1e-9)), max = () => S.dist * 1000, days = () => Math.max(1, Math.ceil(max() / perDay() - 1e-9)), band = () => Math.ceil(days() / 24), mask = () => [1, 2, 4, 8].reduce((a, n) => a | ($('n' + n).checked ? n : 0), 0);
 // one slider for distance: fine steps for a day out, coarse ones for a long tour
@@ -55,13 +55,13 @@ const town = (xy, r = .0006) => { let b = null, s = Infinity; for (const p of pl
 function setStart(at, name) { const xy = Engine.point(G.E[at.e], at.t); start = { ...at, xy, name: name || town(xy)?.name || 'Punt op de route', ll: [Engine.unmy(xy[1]), xy[0] * 360 - 180] }; trip = null; $('trip').hidden = true; calc(); }
 function openTrip(at, given) {
   const d = Engine.dist(G, R, at.e, at.t), xy = Engine.point(G.E[at.e], at.t); $('trip').hidden = false; $('tl').replaceChildren();
-  const li = (a, b) => { const l = document.createElement('li'); for (const t of [a, b]) { const s = document.createElement('span'); s.textContent = t; l.append(s); } $('tl').append(l); };
+  const li = (a, b, to) => { const l = document.createElement('li'); for (const t of [a, b]) { const s = document.createElement('span'); if (t === a && /^https:\/\//.test(to || '')) { const u = document.createElement('a'); u.href = to; u.target = '_blank'; u.rel = 'noopener'; u.textContent = t; s.append(u); } else s.textContent = t; l.append(s); } $('tl').append(l); };
   const name = given || town(xy)?.name || 'Punt op de route'; $('tn').textContent = name;
   if (d === Infinity) { trip = null; $('tk').textContent = 'Niet verbonden via deze routes'; trip = { at, given, name, xy, path: [], nights: [] }; return draw(); }
   const path = Engine.path(G, R, at.e, at.t), nights = [], P = perDay(), legs = []; let acc = 0, next = P, cur = null, ferry = 0;
   for (const [i, a, b] of path) { const e = G.E[i], L = Math.abs(b - a) * e.len; while (next <= acc + L && next < d - 1000) { const q = Engine.point(e, a + (b - a) * (next - acc) / L); nights.push({ xy: q, n: nights.length + 1, name: town(q, .0012)?.name || 'onderweg' }); next += P; } acc += L; if (e.f === 1) ferry += L; if (e.f === 2 && cur) { cur.m += L; continue; } if (e.f === 3) { cur = { r: -1, m: L }; legs.push(cur); continue; } const keep = cur && e.r.includes(cur.r); if (keep) cur.m += L; else { const r = [...e.r].sort((x, y) => routes[x][2] - routes[y][2])[0]; cur = { r, m: L }; legs.push(cur); } }
   trip = { at, given, name, xy, path, nights }; $('tk').textContent = `${km(d)}, ${time(d)} fietsen, ${day(d)} ${day(d) === 1 ? 'dag' : 'dagen'}`;
-  const m = []; for (const l of legs) { const q = m.at(-1); if (q && (q.r === l.r || l.m < 1000)) q.m += l.m; else m.push(l); } for (const l of m.slice(0, 14)) { const r = routes[l.r]; li(r ? (r[0] && !r[1].includes(r[0]) && r[2] !== 1 ? r[0] + ' ' + r[1] : r[1]) : l.r === -1 ? 'Zonder bewegwijzerde route, in vogelvlucht' : 'Verbindingsstuk', km(l.m)); } if (m.length > 14) li(`en nog ${m.length - 14} stukken`, ''); if (ferry) li('waarvan per veer', km(ferry)); if (nights.length > 30) { li(`${nights.length} overnachtingen`, ''); trip.nights = []; } else if (nights.length) li('Overnachten bij ' + nights.slice(0, 8).map(n => n.name).join(', ') + (nights.length > 8 ? '…' : ''), ''); draw();
+  const m = []; for (const l of legs) { const q = m.at(-1); if (q && (q.r === l.r || l.m < 1000)) q.m += l.m; else m.push(l); } for (const l of m.slice(0, 14)) { const r = routes[l.r]; li(r ? (/\d/.test(r[0]) && !r[1].includes(r[0]) && r[2] !== 1 ? r[0] + ' ' + r[1] : r[1]) : l.r === -1 ? 'Zonder bewegwijzerde route, in vogelvlucht' : 'Verbindingsstuk', km(l.m), r?.[3]); } if (m.length > 14) li(`en nog ${m.length - 14} stukken`, ''); if (ferry) li('waarvan per veer', km(ferry)); if (nights.length > 30) { li(`${nights.length} overnachtingen`, ''); trip.nights = []; } else if (nights.length) li('Overnachten bij ' + nights.slice(0, 8).map(n => n.name).join(', ') + (nights.length > 8 ? '…' : ''), ''); draw();
 }
 function tap(x, y) {
   let p = null, b = 18; for (const q of placed) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < b) { b = d; p = q[2]; } }
@@ -99,7 +99,7 @@ let got = 0; async function load(f) { const r = await fetch(f); if (!r.ok) throw
     land = (await load('land.json')).map(r => r.flatMap(([x, y]) => [Engine.mx(x), Engine.my(y)])); draw();
     const [n, r, p] = await Promise.all([load('net.json'), load('routes.json'), load('places.json')]); routes = r; G = Engine.build(n); places = p.map(q => ({ name: q[0], cc: q[1], y: Engine.my(q[2]), x: Engine.mx(q[3]), pop: q[4], e: q[5], t: q[6], d: Infinity, alt: q[8] }));
     if (!meta.byLevel[4]) $('n4l').hidden = true; $('stamp').textContent = meta.test ? ' TESTDATA, geen echte routes' : meta.osm ? ', stand ' + new Date(meta.osm).toLocaleDateString('nl-BE') : '';
-    const at = keep && old.at && Engine.nearest(G, Engine.mx(old.at[1]), Engine.my(old.at[0]), .0002, 7), u = places.find(p => p.name === 'Utrecht') || places[0]; at ? setStart(at, old.name) : setStart({ e: u.e, t: u.t }, u.name); fly();
+    const at = keep && old.at && Engine.nearest(G, Engine.mx(old.at[1]), Engine.my(old.at[0]), .0002, 7), u = places.find(p => p.name === 'Gent' && p.cc === 'BE') || places[0]; at ? setStart(at, old.name) : setStart({ e: u.e, t: u.t }, u.name); fly();
   } catch (err) { console.error(err); $('sum').textContent = 'De routes konden niet geladen worden. Herlaad de pagina om het opnieuw te proberen.'; }
 })();
 }

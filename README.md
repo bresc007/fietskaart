@@ -37,6 +37,8 @@ Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en 
 - `site/engine.js`: bereikberekening, zonder scherm, getest door `test.cjs`
 - `site/app.js`, `site/index.html`: de kaart
 
+Elke route verwijst door naar haar bron: haar eigen website, of anders haar pagina op OpenStreetMap.
+
 ## Grenzen van deze POC
 
 - Afstand telt langs de routes zelf. Gaten tot 500 m worden overbrugd. Losse stukken en continenten hangen vast met een rechte sprong in vogelvlucht (stippellijn), die meetelt in de afstand en uit te zetten is.
