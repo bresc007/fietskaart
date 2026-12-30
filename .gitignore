@@ -4,6 +4,7 @@ pbf/
 planet-work/
 # made by the pipeline
 site/*.json
+site/streek/
 site/teken/*
 !site/teken/50.5_3.json
 __pycache__/
