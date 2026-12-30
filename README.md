@@ -35,10 +35,7 @@ Kies een punt op een bewegwijzerde fietsroute in Europa (EuroVelo, LF, nationale
 
 ## Licentie
 
-De code valt onder de [GNU AGPL, versie 3](LICENSE). Je mag ze gratis gebruiken, ook commercieel, onder deze voorwaarden:
-
-- **Open blijven:** wie een aangepaste versie verspreidt of als website aanbiedt, maakt de broncode daarvan ook beschikbaar onder de AGPL.
-- **Credits:** de vermelding "Based on Fietskaart by bresc007", met een link naar deze repo, blijft zichtbaar voor gebruikers. Dat is een extra voorwaarde onder artikel 7(b), zie [NOTICE](NOTICE).
+De code valt onder de [GNU AGPL, versie 3](LICENSE). Je mag ze gratis gebruiken, ook commercieel, onder één belangrijke voorwaarde: wie een aangepaste versie verspreidt of als website aanbiedt, maakt de broncode daarvan ook beschikbaar onder de AGPL. De copyrightvermelding in [NOTICE](NOTICE) blijft staan.
 
 Wil je de code gebruiken zonder je eigen code open te zetten? Dan is een aparte betaalde licentie mogelijk. Vraag ernaar via een [issue](https://github.com/bresc007/fietskaart/issues).
 

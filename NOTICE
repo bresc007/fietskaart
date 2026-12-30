@@ -10,14 +10,6 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE.
 
-Additional term under section 7(b) of the GNU Affero General Public License:
-
-You must preserve the author attribution "Based on Fietskaart by bresc007",
-with a link to https://github.com/bresc007/fietskaart, in this material and in
-the Appropriate Legal Notices displayed by works containing it. In a work with a
-user interface, the attribution must be visible to its users, for example in the
-map footer or on an "about" screen that the interface links to.
-
 A separate paid licence, for use without the obligations of the GNU Affero
 General Public License, is available on request. Open an issue at
 https://github.com/bresc007/fietskaart/issues to ask.
