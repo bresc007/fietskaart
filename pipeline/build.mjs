@@ -68,7 +68,28 @@ for (let i = 0; i < NN; i++) if (h[i + 1] - h[i] === 1) {
   let done = 0; const tried = new Set();
   for (const [d, j] of c) { const other = find(i) !== find(j), key = find(j); if (other ? true : (!tried.has(key) && tried.add(key) && !near(i, j, Math.max(1500, d * 5)))) { extra.push([i, j]); comp[find(i)] = find(j); bridged++; done = 1; } if (done) break; }
 }
-const none = setId([]); for (const [u, v] of extra) { sa.push(u); sb.push(v); ss.push(none); sf.push(2); }
+// 4b. links between the pieces that are still loose, so that the whole world hangs together: each piece gets the
+// shortest straight line to another piece until one is left. The page draws and names them apart from real routes.
+const links = [];
+{
+  const pts = []; for (let i = 0; i < NN; i++) if (used(i) && (i % 20 === 0 || h[i + 1] - h[i] !== 2)) pts.push(i);
+  const n = pts.length, X = new Float64Array(n * 3); pts.forEach((i, k) => { const a = lat[i] * rad, o = lon[i] * rad; X[3 * k] = Math.cos(a) * Math.cos(o); X[3 * k + 1] = Math.cos(a) * Math.sin(o); X[3 * k + 2] = Math.sin(a); });
+  const LEAF = 16, tree = [], order = Int32Array.from({ length: n }, (_, k) => k);
+  const make = (a, b) => { const lo = [2, 2, 2], hi = [-2, -2, -2]; for (let k = a; k < b; k++) for (let d = 0; d < 3; d++) { const v = X[3 * order[k] + d]; if (v < lo[d]) lo[d] = v; if (v > hi[d]) hi[d] = v; } const t = { a, b, lo, hi, c: -1 }; tree.push(t); if (b - a > LEAF) { const d = [0, 1, 2].sort((p, q) => hi[q] - lo[q] - hi[p] + lo[p])[0]; order.subarray(a, b).sort((p, q) => X[3 * p + d] - X[3 * q + d]); const m = (a + b) >> 1; t.l = make(a, m); t.r = make(m, b); } return t; };
+  const root = make(0, n), C = new Int32Array(n);
+  const tag = t => { if (t.l) { const x = tag(t.l), y = tag(t.r); return t.c = x === y ? x : -1; } let c = C[order[t.a]]; for (let k = t.a; k < t.b; k++) if (C[order[k]] !== c) c = -1; return t.c = c; };
+  const gap = (t, k) => { let s = 0; for (let d = 0; d < 3; d++) { const v = X[3 * k + d], g = v < t.lo[d] ? t.lo[d] - v : v > t.hi[d] ? v - t.hi[d] : 0; s += g * g; } return s; };
+  for (;;) {
+    const size = new Map(); for (let k = 0; k < n; k++) { C[k] = find(pts[k]); size.set(C[k], (size.get(C[k]) || 0) + 1); }
+    if (size.size < 2) break; tag(root); const biggest = [...size].sort((p, q) => q[1] - p[1])[0][0], best = new Map();
+    const seek = (t, k, b) => { if (t.c === C[k] || gap(t, k) >= b.d) return; if (t.l) { const [p, q] = gap(t.l, k) < gap(t.r, k) ? [t.l, t.r] : [t.r, t.l]; seek(p, k, b); seek(q, k, b); return; } for (let j = t.a; j < t.b; j++) { const o = order[j]; if (C[o] === C[k]) continue; const d = (X[3 * o] - X[3 * k]) ** 2 + (X[3 * o + 1] - X[3 * k + 1]) ** 2 + (X[3 * o + 2] - X[3 * k + 2]) ** 2; if (d < b.d) { b.d = d; b.u = k; b.v = o; } } };
+    for (let k = 0; k < n; k++) if (C[k] !== biggest) { let b = best.get(C[k]); if (!b) best.set(C[k], b = { d: 9, u: 0, v: 0 }); seek(root, k, b); }
+    for (const b of [...best.values()].sort((p, q) => p.d - q.d)) { const u = pts[b.u], v = pts[b.v]; if (find(u) !== find(v)) { comp[find(u)] = find(v); links.push([u, v]); } }
+  }
+  log(links.length, 'links between loose pieces');
+}
+const none = setId([]); for (const [u, v] of links) { sa.push(u); sb.push(v); ss.push(none); sf.push(3); }
+for (const [u, v] of extra) { sa.push(u); sb.push(v); ss.push(none); sf.push(2); }
 [h, l] = adjacency(); log(bridged, 'gaps bridged');
 
 // 5. merge chains of nodes into edges
@@ -91,8 +112,8 @@ function simplify(p) { // Douglas-Peucker in metres
 const enc = v => { let s = ''; v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
 const rows = []; let km = 0, verts = 0; const byLevel = {};
 for (const e of edges) {
-  e.p = simplify(e.pts); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round(lon[i] * 1e4); s += enc(y - py) + enc(x - px); py = y; px = x; }
-  let lv = 0; for (const r of sets[e.s]) lv |= routes[r][2]; if (e.f !== 2) { km += e.len / 1000; const b = lv & 1 ? 1 : lv & 2 ? 2 : 4; byLevel[b] = (byLevel[b] || 0) + e.len / 1000; }
+  e.p = simplify(e.pts); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = e.f === 3 && Math.abs(lon[e.p[0]] - lon[e.p[1]]) > 180; for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
+  let lv = 0; for (const r of sets[e.s]) lv |= routes[r][2]; if (e.f < 2) { km += e.len / 1000; const b = lv & 1 ? 1 : lv & 2 ? 2 : 4; byLevel[b] = (byLevel[b] || 0) + e.len / 1000; }
   rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f, sets[e.s], s]);
 }
 fs.mkdirSync(out, { recursive: true }); const write = (n, r) => { fs.writeFileSync(path.join(out, n), '[\n' + r.map(x => JSON.stringify(x)).join(',\n') + '\n]\n'); log(n, r.length, (fs.statSync(path.join(out, n)).size / 1e6).toFixed(1) + ' MB'); };
@@ -100,7 +121,7 @@ write('net.json', rows); write('routes.json', routes);
 
 // 7. places on the network: closest edge within 4 km, with the distance along it
 const cell = new Map(), C = 0.05; edges.forEach((e, i) => { if (e.f) return; for (let k = 1; k < e.p.length; k++) { const y0 = lat[e.p[k - 1]], x0 = lon[e.p[k - 1]], y1 = lat[e.p[k]], x1 = lon[e.p[k]], n = Math.max(1, Math.ceil(Math.max(Math.abs(y1 - y0), Math.abs(x1 - x0)) / C)); let last; for (let t = 0; t <= n; t++) { const q = ck(Math.floor((y0 + (y1 - y0) * t / n) / C) + 1800, Math.floor((x0 + (x1 - x0) * t / n) / C) + 3600); if (q !== last) { last = q; let g = cell.get(q); if (!g) cell.set(q, g = []); g.push([i, k]); } } } });
-const DUTCH = { BE: 'Brussels=Brussel,Liège=Luik,Namur=Namen,Mons=Bergen,Tournai=Doornik,Mouscron=Moeskroen,Ostend=Oostende,Arlon=Aarlen', FR: 'Paris=Parijs,Lille=Rijsel,Dunkerque=Duinkerke,Strasbourg=Straatsburg,Marseille=Marseille,Nice=Nice', DE: 'Berlin=Berlijn,Köln=Keulen,Aachen=Aken,Trier=Trier,Munich=München,Nuremberg=Neurenberg,Hannover=Hannover', GB: 'London=Londen,Edinburgh=Edinburgh,Canterbury=Canterbury', IT: 'Milan=Milaan,Venice=Venetië,Florence=Florence,Naples=Napels,Turin=Turijn,Genoa=Genua', CH: 'Basel=Bazel,Genève=Genève,Geneva=Genève', AT: 'Vienna=Wenen', DK: 'Copenhagen=Kopenhagen', PL: 'Warsaw=Warschau,Kraków=Krakau', CZ: 'Prague=Praag', HU: 'Budapest=Boedapest', RO: 'Bucharest=Boekarest', RS: 'Belgrade=Belgrado', PT: 'Lisbon=Lissabon', GR: 'Athens=Athene', ES: 'Seville=Sevilla', NL: 'The Hague=Den Haag', LU: 'Luxembourg=Luxemburg', UA: 'Kiev=Kyiv,Kyiv=Kyiv' };
+const DUTCH = { BE: 'Brussels=Brussel,Liège=Luik,Namur=Namen,Mons=Bergen,Tournai=Doornik,Mouscron=Moeskroen,Ostend=Oostende,Arlon=Aarlen', FR: 'Paris=Parijs,Lille=Rijsel,Dunkerque=Duinkerke,Strasbourg=Straatsburg,Marseille=Marseille,Nice=Nice', DE: 'Berlin=Berlijn,Köln=Keulen,Aachen=Aken,Trier=Trier,Munich=München,Nuremberg=Neurenberg,Hannover=Hannover', GB: 'London=Londen,Edinburgh=Edinburgh,Canterbury=Canterbury', IT: 'Milan=Milaan,Venice=Venetië,Florence=Florence,Naples=Napels,Turin=Turijn,Genoa=Genua', CH: 'Basel=Bazel,Genève=Genève,Geneva=Genève', AT: 'Vienna=Wenen', DK: 'Copenhagen=Kopenhagen', PL: 'Warsaw=Warschau,Kraków=Krakau', CZ: 'Prague=Praag', HU: 'Budapest=Boedapest', RO: 'Bucharest=Boekarest', RS: 'Belgrade=Belgrado', PT: 'Lisbon=Lissabon', GR: 'Athens=Athene', ES: 'Seville=Sevilla', NL: 'The Hague=Den Haag', LU: 'Luxembourg=Luxemburg', RU: 'Moscow=Moskou', UA: 'Kiev=Kyiv,Kyiv=Kyiv' };
 const dutch = (n, c) => (DUTCH[c] || '').split(',').find(x => x.startsWith(n + '='))?.split('=')[1] || n;
 const cities = require('all-the-cities'), places = [];
 for (const c of cities) {

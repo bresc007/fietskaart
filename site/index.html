@@ -10,7 +10,10 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Overpass,"Segoe UI",sans-serif;overflow:hidden}
 #map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#side{position:fixed;top:12px;left:12px;width:min(370px,calc(100% - 24px));display:grid;gap:8px;pointer-events:none}
+nav{position:fixed;z-index:1;inset:0 0 auto;height:48px;display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+nav a{padding:12px 10px 9px;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);font-weight:800;border-color:var(--near)}
+#side{position:fixed;top:60px;left:12px;width:min(370px,calc(100% - 24px));display:grid;gap:8px;pointer-events:none}
 #side>*{pointer-events:auto;background:var(--panel);border:1px solid var(--line);padding:12px 14px}
 h1{font-size:22px;line-height:1.1;font-weight:800;margin:0 0 2px;overflow-wrap:anywhere}
 .far{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.far strong{font-size:40px;line-height:1.1;font-weight:800;color:var(--near)}.far span{font-size:17px}
@@ -32,14 +35,15 @@ input[type=range]{width:100%;height:40px;margin:0;accent-color:var(--near)}
 summary{cursor:pointer;min-height:44px;padding-top:12px;margin-bottom:-10px;font-size:15px;color:var(--soft)}
 #trip{position:fixed;right:12px;bottom:34px;width:min(350px,calc(100% - 24px));max-height:46%;overflow:auto;background:var(--panel);border:1px solid var(--line);padding:12px 14px}
 #trip h2{font-size:22px;line-height:1.1;margin:0 40px 4px 0}#trip b{font-size:19px;color:var(--path)}
-#trip ol{margin:8px 0;padding:0;list-style:none;font-size:15px}#trip li{padding:5px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}#trip li span:last-child{white-space:nowrap}
+#trip ol{margin:8px 0;padding:0;list-style:none;font-size:15px}#trip li{padding:5px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}#trip li span:last-child{white-space:nowrap;flex:none}
 .go{border:0;background:var(--path);color:var(--bg);font-weight:600;min-height:44px;padding:8px 16px}
 #shut{position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;background:none;font-size:24px}
-#zoom{position:fixed;right:12px;top:12px;display:grid;background:var(--panel);border:1px solid var(--line)}#zoom button{width:44px;height:44px;border:0;background:none;font-size:22px}
+#zoom{position:fixed;right:12px;top:60px;display:grid;background:var(--panel);border:1px solid var(--line)}#zoom button{width:44px;height:44px;border:0;background:none;font-size:22px}
 #foot{position:fixed;right:0;bottom:0;background:var(--panel);padding:3px 8px;font-size:13px;color:var(--soft)}#foot a{color:inherit}
 [hidden]{display:none!important}
-@media(max-width:720px){#zoom{display:none}h1{font-size:19px}.far strong{font-size:32px}#side>*{padding:9px 12px}#find{padding:0!important}#trip{bottom:48px;left:12px;right:12px;width:auto;max-height:34%}#foot{left:0;font-size:13px}}
+@media(max-width:720px){nav{padding:0 6px}nav a{font-size:15px}#side{top:54px;gap:6px}input[type=search]{height:42px}#zoom{display:none}h1{font-size:19px}.far strong{font-size:32px}#side>*{padding:9px 12px}#find{padding:0!important}#trip{bottom:48px;left:12px;right:12px;width:auto;max-height:34%}#foot{left:0;font-size:13px}}
 </style></head><body>
+<nav aria-label="Kaarten"><a href="#" aria-current="page">Hoe ver raak ik?</a><a href="teken.html">Teken je rit</a></nav>
 <canvas id="map" aria-label="Kaart van bewegwijzerde fietsroutes"></canvas>
 <div id="side">
 <section id="find"><input id="q" type="search" placeholder="Zoek een vertrekplaats" aria-label="Zoek een vertrekplaats" autocomplete="off"><ul id="hits"></ul></section>
@@ -50,8 +54,9 @@ summary{cursor:pointer;min-height:44px;padding-top:12px;margin-bottom:-10px;font
 <div class="set"><label for="hours">Uur per dag</label><input id="hours" type="range" min="1" max="12"><output id="hoursO"></output>
 <label for="speed">Snelheid</label><input id="speed" type="range" min="3" max="35"><output id="speedO"></output></div>
 <div class="nets"><label><input type="checkbox" id="n1" checked>EuroVelo</label><label><input type="checkbox" id="n2" checked>Nationaal en LF</label><label id="n4l"><input type="checkbox" id="n4" checked>Regionaal</label></div>
+<div class="nets"><label><input type="checkbox" id="n8" checked>Losse stukken en continenten verbinden</label></div>
 <div id="ramp"></div><div class="ends"><small>dag 1</small><small id="rampE"></small></div>
-<small>Fietstijd zonder pauzes, hoogtemeters of wachttijd op een veer.</small></details></section>
+<small>Een stippellijn is een sprong zonder bewegwijzerde route, in vogelvlucht. Sprongen en overzetboten tellen mee als fietsafstand. Fietstijd zonder pauzes of hoogtemeters.</small></details></section>
 </div>
 <div id="zoom"><button id="zin" aria-label="Inzoomen">+</button><button id="zout" aria-label="Uitzoomen">−</button></div>
 <section id="trip" hidden><button id="shut" aria-label="Sluiten">×</button><h2 id="tn"></h2><p><b id="tk"></b></p><ol id="tl"></ol><button class="go" id="go">Vertrek hier</button></section>
