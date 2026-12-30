@@ -18,7 +18,7 @@ Dit is een open project van Dinsdag XYZ, Brecht Soenen. Feedback en ideeën zijn
 
 Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 33 GB, of enkele landen met `--only netherlands,belgium`). `pipeline/fetch.mjs` haalt dezelfde routes via Overpass. Dat is handig voor een klein gebied (`--bbox`), niet voor commercieel gebruik of heel Europa.
 
-Zonder `--world` blijft het bij Europa. Zonder `--both` krijg je alleen de routes, met `--junctions` alleen de knooppuntnetwerken. `build.mjs` neemt standaard België, Nederland, Frankrijk en Duitsland (`--junctions Belgium,Netherlands,France,Germany`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
+Zonder `--world` blijft het bij Europa. Zonder `--both` krijg je alleen de routes, met `--junctions` alleen de knooppuntnetwerken. `build.mjs` neemt standaard alle Europese landen met knooppunten in OpenStreetMap (of enkele, met `--junctions Belgium,Netherlands`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
 
 ## Data per land, automatisch
 
