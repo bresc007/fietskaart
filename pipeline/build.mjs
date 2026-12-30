@@ -1,5 +1,5 @@
 // Turns the raw tiles into a routable network for the page.
-//   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500]
+//   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500] [--reizen site/reizen.json]
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import readline from 'node:readline'; import { createRequire } from 'node:module';
 import { MODES, args } from './config.mjs';
 const require = createRequire(import.meta.url), a = args(), mode = MODES[a.mode || 'bike'], inp = a.in || 'raw', out = a.out || 'site', BRIDGE = +(a.bridge || 500), TOL = +(a.tol || 35);
@@ -59,6 +59,32 @@ const segments = only => { for (const w of ways.values()) {
   for (let k = 1; k < w.n.length; k++) { const u = w.n[k - 1], v = w.n[k]; if (u !== v) { sa.push(u); sb.push(v); ss.push(s); sf.push(w.ferry ? 1 : 0); } }
 } };
 segments(false); // the signposted routes first: they must hang together without the junctions, which the page loads later
+
+// 3b. --reizen reizen.json: journeys that people shared carry the reach where there is no signposted route. Only the stretches
+// away from the network count; they hang on it with a short link wherever they pass by. A file built with this holds their tracks.
+const TRACK = 7, SKETCH = 8, NEARBY = 1500, AWAY = 50000; let journeys = 0;
+if (a.reizen) {
+  const cell = 0.02, key = (y, x) => Math.floor(y / cell) * 100000 + Math.floor(x / cell), grid = new Map(), put = i => { const k = key(lat[i], lon[i]); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-1) !== i) g.push(i); };
+  for (const w of ways.values()) w.n.forEach(put); // the junction networks count here too
+  const beside = (y, x) => { let b = [NEARBY, -1]; const w = Math.ceil(NEARBY / (cell * 111320 * Math.max(.05, Math.cos(y * rad)))); for (let dy = -1; dy <= 1; dy++) for (let dx = -w; dx <= w; dx++) for (const i of grid.get(key(y + dy * cell, x + dx * cell)) || []) { const d = hav(y, x, lat[i], lon[i]); if (d < b[0]) b = [d, i]; } return b; };
+  const decode = s => { const o = []; let i = 0, y = 0, x = 0; const n = () => { let r = 0, b, k = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << k; k += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += n(); x += n(); o.push([y / 1e4, x / 1e4]); } return o; };
+  for (const j of JSON.parse(fs.readFileSync(a.reizen)).reizen) {
+    const set = setId([routes.length]), fresh = []; let metres = 0;
+    for (const [vehicle, , line] of j.delen) {
+      if (vehicle !== 'fiets' && vehicle !== 'schets') continue; const f = vehicle === 'fiets' ? TRACK : SKETCH, p = [];
+      for (const q of decode(line)) { const o = p.at(-1); if (o) { const n = Math.ceil(hav(...o, ...q) / 1000); for (let k = 1; k < n; k++) p.push([o[0] + (q[0] - o[0]) * k / n, o[1] + (q[1] - o[1]) * k / n]); } p.push(q); }
+      const at = [0]; for (let k = 1; k < p.length; k++) at.push(at[k - 1] + hav(...p[k - 1], ...p[k]));
+      const by = p.map(q => beside(...q)), stops = []; // where the journey is beside the network: [first, last, closest]
+      for (let k = 0; k < p.length; k++) if (by[k][1] >= 0) { const o = stops.at(-1); if (o && o[1] === k - 1) { o[1] = k; if (by[k][0] < by[o[2]][0]) o[2] = k; } else stops.push([k, k, k]); }
+      let from = 0, hooks = []; const take = to => { // the stretch from..to, if it is long enough away from the network
+        const away = at[to] - at[from] - hooks.reduce((n, [q, r]) => n + at[Math.min(r, to)] - at[Math.max(q, from)], 0); if (away >= AWAY) { let o = -1; const ids = []; for (let k = from; k <= to; k++) { const i = lat.length; lat.push(p[k][0]); lon.push(p[k][1]); ids.push(i); fresh.push(i); if (o >= 0) { sa.push(o); sb.push(i); ss.push(set); sf.push(f); } o = i; }
+          for (const [, , k] of hooks) if (k >= from && k <= to) { sa.push(ids[k - from]); sb.push(by[k][1]); ss.push(set); sf.push(SKETCH); } metres += at[to] - at[from]; } };
+      for (const q of stops) { if (at[q[1]] - at[q[0]] < 10000) { hooks.push(q); continue; } if (q[0] > from) take((hooks.push([q[0], q[0], q[0]]), q[0])); from = q[1]; hooks = [[q[1], q[1], q[1]]]; }
+      if (from < p.length - 1) take(p.length - 1);
+    }
+    fresh.forEach(put); journeys++; routes.push(['', j.titel + ', gefietst door ' + j.maker, 8, j.website || j.bron]); log(j.id, Math.round(metres / 1000), 'km where there is no route');
+  }
+}
 const NN = lat.length;
 function adjacency() { const h = new Int32Array(NN + 1); for (let i = 0; i < sa.length; i++) { h[sa[i] + 1]++; h[sb[i] + 1]++; } for (let i = 0; i < NN; i++) h[i + 1] += h[i]; const p = h.slice(), l = new Int32Array(sa.length * 2); for (let i = 0; i < sa.length; i++) { l[p[sa[i]]++] = i; l[p[sb[i]]++] = i; } return [h, l]; }
 let [h, l] = adjacency();
@@ -128,7 +154,7 @@ const num = i => id[i] < 0 ? (id[i] = nc++) : id[i];
 function walk(u, s) { const pts = [u], first = s; let len = 0, c = u; for (;;) { done[s] = 1; const v = sa[s] === c ? sb[s] : sa[s]; len += hav(lat[c], lon[c], lat[v], lon[v]); pts.push(v); c = v; if (isNode(c) || c === u) break; const n = l[h[c]] === s ? l[h[c] + 1] : l[h[c]]; if (done[n]) break; s = n; } edges.push({ u: num(u), v: num(c), len, s: ss[first], f: sf[first], pts }); }
 for (let i = 0; i < NN; i++) if (isNode(i)) for (let k = h[i]; k < h[i + 1]; k++) if (!done[l[k]]) walk(i, l[k]);
 for (let s = 0; s < sa.length; s++) if (!done[s]) walk(sa[s], s); // closed loops
-for (const e of edges) e.j = e.f >= 5 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length;
+for (const e of edges) e.j = e.f === 5 || e.f === 6 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length;
 log(edges.length, 'edges, of which', own, 'without junctions,', nc, 'nodes');
 
 // 6. simplify and write
@@ -142,15 +168,15 @@ function simplify(p, TOL) { // Douglas-Peucker in metres
 const enc = v => { let s = ''; v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
 const rows = []; let km = 0, verts = 0; const byLevel = {};
 for (const e of edges) {
-  e.p = simplify(e.pts, e.j ? 20 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6].includes(e.f) && Math.abs(lon[e.p[0]] - lon[e.p[1]]) > 180; for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
+  e.p = simplify(e.pts, e.j ? 20 : e.f >= TRACK ? 150 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6].includes(e.f) && Math.abs(lon[e.p[0]] - lon[e.p[1]]) > 180; for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
   let lv = 0; for (const r of sets[e.s]) lv |= routes[r][2]; if (e.f < 2) { km += e.len / 1000; const b = lv & 1 ? 1 : lv & 2 ? 2 : 4; byLevel[b] = (byLevel[b] || 0) + e.len / 1000; }
-  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 ? 2 : e.f === 6 ? 3 : e.f, sets[e.s], s]);
+  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 ? 2 : e.f === 6 || e.f === SKETCH ? 3 : e.f === TRACK ? 5 : e.f, sets[e.s], s]);
 }
 fs.mkdirSync(out, { recursive: true }); const write = (n, r) => { fs.writeFileSync(path.join(out, n), '[\n' + r.map(x => JSON.stringify(x)).join(',\n') + '\n]\n'); log(n, r.length, (fs.statSync(path.join(out, n)).size / 1e6).toFixed(1) + ' MB'); };
 write('net.json', rows.slice(0, own)); write('knoop-net.json', rows.slice(own)); write('knoop-punten.json', [...number].filter(([i]) => id[i] >= 0).map(([i, ref]) => [id[i], ref])); write('routes.json', routes);
 
 // 7. places on the network: closest edge within 4 km, with the distance along it
-const cell = new Map(), C = 0.05; edges.forEach((e, i) => { if (e.f) return; for (let k = 1; k < e.p.length; k++) { const y0 = lat[e.p[k - 1]], x0 = lon[e.p[k - 1]], y1 = lat[e.p[k]], x1 = lon[e.p[k]], n = Math.max(1, Math.ceil(Math.max(Math.abs(y1 - y0), Math.abs(x1 - x0)) / C)); let last; for (let t = 0; t <= n; t++) { const q = ck(Math.floor((y0 + (y1 - y0) * t / n) / C) + 1800, Math.floor((x0 + (x1 - x0) * t / n) / C) + 3600); if (q !== last) { last = q; let g = cell.get(q); if (!g) cell.set(q, g = []); g.push([i, k]); } } } });
+const cell = new Map(), C = 0.05; edges.forEach((e, i) => { if (e.f && e.f !== TRACK) return; for (let k = 1; k < e.p.length; k++) { const y0 = lat[e.p[k - 1]], x0 = lon[e.p[k - 1]], y1 = lat[e.p[k]], x1 = lon[e.p[k]], n = Math.max(1, Math.ceil(Math.max(Math.abs(y1 - y0), Math.abs(x1 - x0)) / C)); let last; for (let t = 0; t <= n; t++) { const q = ck(Math.floor((y0 + (y1 - y0) * t / n) / C) + 1800, Math.floor((x0 + (x1 - x0) * t / n) / C) + 3600); if (q !== last) { last = q; let g = cell.get(q); if (!g) cell.set(q, g = []); g.push([i, k]); } } } });
 const DUTCH = { BE: 'Brussels=Brussel,Liège=Luik,Namur=Namen,Mons=Bergen,Tournai=Doornik,Mouscron=Moeskroen,Ostend=Oostende,Arlon=Aarlen', FR: 'Paris=Parijs,Lille=Rijsel,Dunkerque=Duinkerke,Strasbourg=Straatsburg,Marseille=Marseille,Nice=Nice', DE: 'Berlin=Berlijn,Köln=Keulen,Aachen=Aken,Trier=Trier,Munich=München,Nuremberg=Neurenberg,Hannover=Hannover', GB: 'London=Londen,Edinburgh=Edinburgh,Canterbury=Canterbury', IT: 'Milan=Milaan,Venice=Venetië,Florence=Florence,Naples=Napels,Turin=Turijn,Genoa=Genua', CH: 'Basel=Bazel,Genève=Genève,Geneva=Genève', AT: 'Vienna=Wenen', DK: 'Copenhagen=Kopenhagen', PL: 'Warsaw=Warschau,Kraków=Krakau', CZ: 'Prague=Praag', HU: 'Budapest=Boedapest', RO: 'Bucharest=Boekarest', RS: 'Belgrade=Belgrado', PT: 'Lisbon=Lissabon', GR: 'Athens=Athene', ES: 'Seville=Sevilla', NL: 'The Hague=Den Haag', LU: 'Luxembourg=Luxemburg', RU: 'Moscow=Moskou', UA: 'Kiev=Kyiv,Kyiv=Kyiv' };
 const dutch = (n, c) => (DUTCH[c] || '').split(',').find(x => x.startsWith(n + '='))?.split('=')[1] || n;
 const cities = require('all-the-cities'), places = [], better = [];
@@ -170,5 +196,5 @@ places.sort((p, q) => q[4] - p[4]); write('places.json', places); better.sort((p
 const land = [];
 for (const f of world) for (const poly of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) { const r = poly[0]; if (r.some(([, y]) => y > -60)) { let part = []; r.forEach(([x, y], i) => { if (i && Math.abs(x - r[i - 1][0]) > 180 || Math.abs(x) > 179.99) { if (part.length > 1) land.push(part); part = []; } if (Math.abs(x) <= 179.99) part.push([+x.toFixed(2), +y.toFixed(2)]); }); if (part.length > 1) land.push(part); } } // cut at the date line
 write('land.json', land);
-fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, routes: routes.length, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, near: [...new Set([...number.keys()].map(i => Math.floor(lat[i]) + '_' + Math.floor(lon[i])))], test: !!a.test }]) + '\n');
+fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, routes: routes.length - journeys, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, near: [...new Set([...number.keys()].map(i => Math.floor(lat[i]) + '_' + Math.floor(lon[i])))], test: !!a.test }]) + '\n');
 log(Math.round(km), 'km', verts, 'vertices', byLevel);

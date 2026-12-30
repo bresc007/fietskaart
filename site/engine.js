@@ -3,7 +3,7 @@ const Engine = (() => {
   const RAD = Math.PI / 180, mx = lon => (lon + 180) / 360, my = lat => (1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2;
   const unmy = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / RAD;
   function decode(s) { const o = []; let i = 0, y = 0, x = 0; const n = () => { let r = 0, b, k = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << k; k += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += n(); x += n(); o.push(mx(x / 1e4), my(y / 1e4)); } return new Float64Array(o); }
-  // rows: [u, v, metres, level mask, kind (1 ferry, 2 bridged gap, 3 link without a route, 4 the same, not needed once the junctions are loaded), route ids, polyline]
+  // rows: [u, v, metres, level mask, kind (1 ferry, 2 bridged gap, 3 link without a route, 4 the same, not needed once the junctions are loaded, 5 the track of a journey that someone shared), route ids, polyline]
   // more: rows that come on top of an earlier network
   function build(rows, more) {
     let n = more ? more.n : 0; const add = rows.map(r => { n = Math.max(n, r[0] + 1, r[1] + 1); const p = decode(r[6]), c = new Float64Array(p.length / 2); let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
