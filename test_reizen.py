@@ -1,0 +1,46 @@
+"""Checks the journey import on made-up tracks: licences, privacy, gaps, vehicles and the polyline."""
+import json, subprocess, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent / 'pipeline'))
+import reizen as z
+
+J = dict(id='proef', titel='t', maker='m', website='https://a.be', bron='https://b.be', licentie='CC0-1.0', bewijs='b', gecontroleerd='2026-12-30', jaar=2020, sporen=[{'pad': 'a.gpx', 'vervoer': 'fiets'}, {'pad': 'b.gpx', 'vervoer': 'trein'}])
+gpx = lambda pts: '<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>' + ''.join(f'<trkpt lat="{a}" lon="{b}"><extensions><x:y/></extensions></trkpt>' for a, b in pts) + '</trkseg></trk></gpx>'
+assert z.check(J) is None and z.check({**J, 'licentie': 'toestemming'}) is None
+for bad in ({'licentie': 'CC-BY-NC-ND-4.0'}, {'licentie': 'geen'}, {'bewijs': ''}, {'website': 'javascript:alert(1)'}):
+    assert z.check({**J, **bad}), bad
+for evil in (b'<!DOCTYPE a><gpx/>', b'<!ENTITY a "b"><gpx/>'):
+    try: z.read_gpx(evil)
+    except ValueError: pass
+    else: raise AssertionError(evil)
+home, friend = (50.01, 4.01), (50.5, 4.01)
+bike = [(50.01 + i * .005, 4.01) for i in range(201)]  # 111 km north from home, passing a friend
+bike[150] = (10, 10)  # one impossible point
+train = [(51.01, 4.01 + i * .05) for i in range(21)] + [(51.01, 8), (51.01, 8.3), (51.01, 8.5)]  # with a gap of 210 km
+with tempfile.TemporaryDirectory() as t:
+    t = Path(t); (t / 'raw/proef').mkdir(parents=True)
+    for n, p in (('a', bike), ('b', train)): (t / f'raw/proef/{n}.gpx').write_text(gpx(p))
+    def run(j):
+        (t / 'l.json').write_text(json.dumps([j]))
+        return subprocess.run([sys.executable, z.__file__, '--bronnen', t / 'l.json', '--raw', t / 'raw', '--out', t / 'o.json'], capture_output=True, text=True)
+    r = run({**J, 'gat_km': 40, 'verberg': [friend]}); assert r.returncode == 0, r.stderr
+    got = json.loads((t / 'o.json').read_text())['reizen'][0]
+    (t / 'o.json').unlink(); r = run({**J, 'licentie': 'CC-BY-NC-4.0'}); assert r.returncode and 'toestemming' in r.stderr and not (t / 'o.json').exists()
+
+def decode(s):
+    out, i, y, x = [], 0, 0, 0
+    def n():
+        nonlocal i
+        r = k = 0
+        while True:
+            b = ord(s[i]) - 63; i += 1; r |= (b & 31) << k; k += 5
+            if b < 32: return ~(r >> 1) if r & 1 else r >> 1
+    while i < len(s): y += n(); x += n(); out.append((y / 1e4, x / 1e4))
+    return out
+legs = [(v, m, decode(p)) for v, m, p in got['delen']]
+assert [v for v, *_ in legs] == ['fiets', 'fiets', 'trein', 'trein'], legs
+for place in (home, friend, (51.01, 8.5)):  # nothing left near these, also not between two points
+    for *_, p in legs: assert all(z.cross(a, b, place) > 2 for a, b in zip(p, p[1:])), place
+assert 82 < got['km'] < 111 and all(50 <= a <= 51.02 for *_, p in legs for a, _ in p)
+assert 'licentieUrl' in got and 'verberg' not in json.dumps(got) and '50.5,' not in json.dumps(got)
+print('reizen ok')

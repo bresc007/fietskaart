@@ -31,6 +31,10 @@ De zoekmethode staat in `site/match.js`. Een ander gebied kan met `--bbox zuid,w
 
 Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en bruggen kloppen niet precies. De zoekmethode bekijkt niet elke mogelijke rit. Kasseien en verkeer tellen niet mee.
 
+## Fietsreizen van anderen
+
+Lange reizen die mensen zelf reden en onder een open licentie deelden, als aparte laag met een link naar de maker en de bron. `python3 pipeline/reizen.py` maakt `site/reizen.json` uit [reizen/bronnen.json](reizen/bronnen.json). Hoe je een reis toevoegt en wanneer dat mag, staat in [reizen/README.md](reizen/README.md).
+
 ## Bestanden
 
 - `pipeline/`: routes ophalen en omzetten naar een netwerk (`net.json`, `routes.json`, `places.json`, `land.json`, `meta.json`)
@@ -57,4 +61,4 @@ De code valt onder de [GNU AGPL, versie 3](LICENSE). Je mag ze gratis gebruiken,
 
 Wil je de code gebruiken zonder je eigen code open te zetten? Dan is een aparte betaalde licentie mogelijk. Vraag ernaar via een [issue](https://github.com/bresc007/fietskaart/issues).
 
-De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.json`) vallen daar niet onder. Routes: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). Plaatsen: GeoNames, CC BY. Landsgrenzen: Natural Earth, publiek domein.
+De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.json`) vallen daar niet onder. Routes: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). Plaatsen: GeoNames, CC BY. Landsgrenzen: Natural Earth, publiek domein. Fietsreizen (`reizen.json`): elke reis heeft een eigen maker en licentie, vermeld op de kaart en in `reizen/bronnen.json`.
