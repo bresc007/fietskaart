@@ -13,8 +13,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Overpass,"Sego
 nav{position:fixed;z-index:1;inset:0 0 auto;height:48px;display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
 nav a{padding:12px 10px 9px;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent}
 nav a[aria-current]{color:var(--ink);font-weight:800;border-color:var(--near)}
-#side{position:fixed;top:60px;left:12px;width:min(370px,calc(100% - 24px));display:grid;gap:8px;pointer-events:none}
-#side>*{pointer-events:auto;background:var(--panel);border:1px solid var(--line);padding:12px 14px}
+#side{position:fixed;top:60px;left:12px;width:min(370px,calc(100% - 24px));max-height:calc(100dvh - 120px);display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;pointer-events:none}
+#side>section:last-child{overflow-y:auto}#side>*{pointer-events:auto;background:var(--panel);border:1px solid var(--line);padding:12px 14px}
 h1{font-size:22px;line-height:1.1;font-weight:800;margin:0 0 2px;overflow-wrap:anywhere}
 .far{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}.far strong{font-size:40px;line-height:1.1;font-weight:800;color:var(--near)}.far span{font-size:17px}
 #dist{height:40px}#sum{font-size:15px;color:var(--soft)}
