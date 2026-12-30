@@ -27,9 +27,11 @@
     open = r; const trip = document.getElementById('trip'); if (trip && !trip.hidden) document.getElementById('shut').click(); // one card at a time
     card ||= document.body.appendChild(el('section', '', { id: 'reis' })); card.hidden = false;
     const shut = el('button', '×', { type: 'button', onclick: () => { close(); Kaart.redraw(); } }); shut.setAttribute('aria-label', 'Sluiten');
-    const links = el('p'); for (const a of [link('Website van de maker', r.website), link('Bron van de GPX', r.bron), link('Licentie: ' + r.licentie, r.licentieUrl)]) if (a) links.append(a);
-    card.replaceChildren(shut, el('h2', r.titel), el('p', `Gefietst door ${r.maker} in ${r.jaar}, ${nf.format(r.km)} km`), links,
-      el('p', 'Zo heeft iemand ooit gereden. Het is geen bewegwijzerde route. Kijk zelf na of wegen en grenzen nu open en veilig zijn. De lijn is vereenvoudigd en begin en einde zijn weggelaten.'));
+    const links = el('p'); for (const a of [link('Website van de maker', r.website), link('Bron van de GPX', r.bron), r.licentie !== 'geen' && link('Licentie: ' + r.licentie, r.licentieUrl)]) if (a) links.append(a);
+    card.replaceChildren(shut, el('h2', r.titel), el('p', `Reis van ${r.maker} in ${r.jaar}, met ${nf.format(r.km)} km fietsspoor op deze kaart`), links);
+    if (r.licentie === 'geen') card.append(el('p', 'De maker zette deze track zelf online, zonder licentie. We hebben nog geen toestemming gevraagd.'));
+    card.append(el('p', 'Dit is geen bewegwijzerde route. Kijk zelf na of wegen en grenzen nu open en veilig zijn. De lijn is vereenvoudigd, zonder begin en einde.' + (r.delen.some(d => d[0] !== 'fiets') ? ' Stippellijn: ander vervoer of een ruwe schets van de maker.' : '')), el('p'));
+    card.lastChild.append(link('Jouw reis? Vraag om ze te verwijderen', 'https://github.com/bresc007/fietskaart/issues'));
   }
   function close() { open = null; if (card) card.hidden = true; }
   function trace(cx, p, { sx, sy }) { let X = 0, Y = 0; for (let i = 0; i < p.length; i += 2) { const x = sx(p[i]), y = sy(p[i + 1]); if (!i || Math.abs(p[i] - p[i - 2]) > .5) cx.moveTo(x, y); else if (Math.abs(x - X) + Math.abs(y - Y) > 1.5 || i === p.length - 2) cx.lineTo(x, y); else continue; X = x; Y = y; } }
