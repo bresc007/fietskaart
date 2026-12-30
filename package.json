@@ -9,5 +9,5 @@
     "topojson-client": "3.1.0",
     "world-atlas": "2.0.2"
   },
-  "license": "Apache-2.0"
+  "license": "AGPL-3.0-only"
 }
