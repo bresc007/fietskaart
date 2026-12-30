@@ -7,6 +7,8 @@ import reizen as z
 J = dict(id='proef', titel='t', maker='m', website='https://a.be', bron='https://b.be', licentie='CC0-1.0', bewijs='b', gecontroleerd='2026-12-30', jaar=2020, sporen=[{'pad': 'a.gpx', 'vervoer': 'fiets'}, {'pad': 'b.gpx', 'vervoer': 'trein'}])
 gpx = lambda pts: '<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>' + ''.join(f'<trkpt lat="{a}" lon="{b}"><extensions><x:y/></extensions></trkpt>' for a, b in pts) + '</trkseg></trk></gpx>'
 assert z.check(J) is None and z.check({**J, 'licentie': 'toestemming'}) is None
+assert z.check({**J, 'licentie': 'geen'}, True) is None and z.check(J, True) and z.check({**J, 'licentie': 'CC-BY-NC-4.0'}, True)
+assert z.read_geojson(b'{"features":[{"geometry":{"type":"LineString","coordinates":[[4,50],[5,51]]}},{"geometry":null}]}') == [[(50, 4, None), (51, 5, None)]]
 for bad in ({'licentie': 'CC-BY-NC-ND-4.0'}, {'licentie': 'geen'}, {'bewijs': ''}, {'website': 'javascript:alert(1)'}):
     assert z.check({**J, **bad}), bad
 for evil in (b'<!DOCTYPE a><gpx/>', b'<!ENTITY a "b"><gpx/>'):

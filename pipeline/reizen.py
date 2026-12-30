@@ -6,6 +6,7 @@ the maker gave permission. See reizen/README.md for the fields and the steps.
 
     python3 pipeline/reizen.py                             # write site/reizen.json
     python3 pipeline/reizen.py --controle mogelijk.json    # only measure journeys, whatever the licence; writes nothing
+    python3 pipeline/reizen.py --extra zonder.json         # also take journeys shared without a licence, marked as such
 """
 import argparse, json, math, re, subprocess, sys
 import xml.etree.ElementTree as ET
@@ -19,10 +20,12 @@ LICENCES = {
     'CC0-1.0': 'https://creativecommons.org/publicdomain/zero/1.0/deed.nl',
     'CC-BY-4.0': 'https://creativecommons.org/licenses/by/4.0/deed.nl',
     'CC-BY-SA-4.0': 'https://creativecommons.org/licenses/by-sa/4.0/deed.nl',
+    'MIT': None,  # the link goes to the maker's own licence file, which holds the notice that has to stay
     'ODbL-1.0': 'https://opendatacommons.org/licenses/odbl/1-0/',
 }
 PERMISSION = 'toestemming'  # the maker said yes; "bewijs" then says when and how
-VEHICLES = {'fiets', 'auto', 'bus', 'trein', 'boot', 'vliegtuig', 'te voet'}
+NONE = 'geen'  # shared publicly without a licence: only through --extra, and the map says permission wasn't asked
+VEHICLES = {'schets','fiets', 'auto', 'bus', 'trein', 'boot', 'vliegtuig', 'te voet'}  # schets: a rough line by the maker, so how they travelled isn't certain
 NEEDED = ('id', 'titel', 'maker', 'website', 'bron', 'licentie', 'bewijs', 'gecontroleerd', 'jaar', 'sporen')
 CELL = .05  # degrees; the hidden circle is centred on this grid, so its edge doesn't give the exact place away
 HIDE_KM = 6  # more than the furthest corner of a cell, with room to spare
@@ -35,12 +38,14 @@ def km(a, b):
     return 12742 * math.asin(min(1, math.sqrt(s)))
 
 
-def check(j):
+def check(j, extra=False):
     """Returns why a journey may not be published, or None."""
     missing = [k for k in NEEDED if not j.get(k)]
     if missing:
         return 'ontbreekt: ' + ', '.join(missing)
-    if j['licentie'] != PERMISSION and j['licentie'] not in LICENCES:
+    if extra != (j['licentie'] == NONE):
+        return 'een reis zonder licentie hoort in een lijst voor --extra, en alle andere in bronnen.json'
+    if not extra and j['licentie'] != PERMISSION and j['licentie'] not in LICENCES:
         return f"licentie {j['licentie']} laat hergebruik op deze kaart niet toe: vraag de maker om toestemming"
     for k in ('website', 'bron'):
         u = urlparse(j[k])
@@ -65,6 +70,15 @@ def read_gpx(raw):
                     t = next((c.text for c in p if name(c) == 'time'), None)
                     pts.append((float(p.get('lat')), float(p.get('lon')), stamp(t)))
             out.append(pts)
+    return out
+
+
+def read_geojson(raw):
+    out = []
+    for f in json.loads(raw)['features']:
+        g = f.get('geometry') or {}
+        for line in {'LineString': lambda c: [c], 'MultiLineString': lambda c: c}.get(g.get('type'), lambda c: [])(g.get('coordinates')):
+            out.append([(p[1], p[0], None) for p in line])
     return out
 
 
@@ -105,7 +119,7 @@ def clean(pts, gap):
             continue
         if cur:
             d = km(cur[-1], p)
-            if d > 1 and i + 1 < len(pts) and km(cur[-1], pts[i + 1]) < d / 3 and km(p, pts[i + 1]) > d / 2:
+            if gap < 100 and d > 1 and i + 1 < len(pts) and km(cur[-1], pts[i + 1]) < d / 3 and km(p, pts[i + 1]) > d / 2:
                 continue  # a single point far off the line
             if d > gap:
                 parts.append(cur)
@@ -118,7 +132,8 @@ def clean(pts, gap):
 def read(job):
     path, vehicle, gap = job
     path = Path(path)
-    segs = read_fit(path) if path.suffix.lower() == '.fit' else read_gpx(path.read_bytes())
+    kind = path.suffix.lower()
+    segs = read_fit(path) if kind == '.fit' else (read_geojson if kind == '.geojson' else read_gpx)(path.read_bytes())
     return [(vehicle, p) for s in segs for p in clean(s, gap)]
 
 
@@ -233,7 +248,7 @@ def fetch(j, raw):
     for f, _ in files:
         if not f.exists():
             sys.exit(f"{j['id']}: zet het bestand in {f}")
-    return [(str(f), s['vervoer'], j.get('gat_km', 5)) for f, s in files]
+    return [(str(f), s['vervoer'], s.get('gat_km', j.get('gat_km', 5))) for f, s in files]
 
 
 def build(j, raw, pool):
@@ -252,7 +267,7 @@ def build(j, raw, pool):
         dist[vehicle] = dist.get(vehicle, 0) + m
         legs.append([vehicle, round(m), encode(simplify(pts))])
     out = {k: j[k] for k in ('id', 'titel', 'maker', 'website', 'bron', 'licentie', 'jaar')}
-    out |= {'licentieUrl': LICENCES.get(j['licentie']), 'km': round(dist.get('fiets', 0) / 1000), 'delen': legs}
+    out |= {'licentieUrl': LICENCES.get(j['licentie']) or (j['bewijs'] if j['licentie'] == 'MIT' else None), 'km': round(dist.get('fiets', 0) / 1000), 'delen': legs}
     return out, {k: round(v / 1000) for k, v in dist.items()}
 
 
@@ -262,17 +277,19 @@ def main():
     a.add_argument('--raw', type=Path, default=ROOT / 'raw/reizen')
     a.add_argument('--out', type=Path, default=ROOT / 'site/reizen.json')
     a.add_argument('--controle', type=Path, metavar='LIJST', help='meet de reizen in LIJST en schrijf niets')
+    a.add_argument('--extra', type=Path, metavar='LIJST', help='ook deze publiek gedeelde reizen zonder licentie')
     o = a.parse_args()
     js = json.loads((o.controle or o.bronnen).read_text())
-    if len({j['id'] for j in js}) != len(js):
+    extra = json.loads(o.extra.read_text()) if o.extra else []
+    if len({j['id'] for j in js + extra}) != len(js + extra):
         sys.exit('twee reizen hebben dezelfde id')
     if not o.controle:
-        bad = [f"{j.get('id')}: {why}" for j in js if (why := check(j))]
+        bad = [f"{j.get('id')}: {why}" for q, e in ((js, False), (extra, True)) for j in q if (why := check(j, e))]
         if bad:
             sys.exit('Niets geschreven.\n' + '\n'.join(bad))
     done = []
     with ProcessPoolExecutor() as pool:
-        for j in js:
+        for j in js + extra:
             r, dist = build(j, o.raw, pool)
             done.append(r)
             print(f"{j['id']}: {dist} km, {len(r['delen'])} stukken, {len(json.dumps(r)) // 1024} kB")
