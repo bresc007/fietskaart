@@ -13,4 +13,12 @@ near(sum(1e9), 85000);
 near(E.path(G, R, 4, 1).reduce((s, [i, a, b]) => s + Math.abs(b - a) * G.E[i].len, 0), 21000);
 near(E.path(G, R, 3, .5).reduce((s, [i, a, b]) => s + Math.abs(b - a) * G.E[i].len, 0), 29000);
 assert.equal(E.reach(G, { e: 0, t: .4 }, 1).D[4], Infinity); // national routes off
+
+// a boat of 200 km that sails 30 hours, between two roads: it costs a day of riding plus 6 hours, and is told apart from the riding
+{
+  const B = E.build([[0, 1, 10000, 1, 0, [0], pl([[50, 5], [50, 5.1]])], [1, 2, 200000, 8, 7, [2], pl([[50, 5.1], [51, 7]])], [2, 3, 10000, 1, 0, [0], pl([[51, 7], [51, 7.1]])]]);
+  E.sail(B, e => e.f === 7 ? 30 : 0, 15, 5); const Q = E.reach(B, { e: 0, t: 0 }, 15);
+  near(B.E[1].len, 2 * 75000); near(B.E[1].m, 200000); near(E.dist(B, Q, 2, 1), 20000 + 150000); near(E.sailed(B, Q, 2, 1), 150000); near(E.sailed(B, Q, 0, 1), 0);
+  E.sail(B, e => e.f === 7 ? 2 : 0, 20, 5); near(B.E[1].len, 40000); assert.equal(E.reach(B, { e: 0, t: 0 }, 7).D[2], Infinity); // boats off
+}
 console.log('engine ok');
