@@ -24,4 +24,10 @@ assert.equal(E.reach(G, { e: 0, t: .4 }, 1).D[4], Infinity); // national routes 
 // a shared journey (kind 5) links the island, and only while the loose pieces may be joined
 const J = E.build([[4, 5, 70000, 8, 5, [2], pl([[50.2, 5.2], [51, 6]])]], G);
 near(E.reach(J, { e: 0, t: .4 }, 15).D[5], 91000); assert.equal(E.reach(J, { e: 0, t: .4 }, 7).D[5], Infinity); assert.equal(E.nearest(J, E.mx(5.6), E.my(50.6), .001, 15), null);
+// regional routes come as a separate list on top: edges keep their place, and a route runs on over the border between two squares
+{
+  const a = E.parse([[3, 10, 7000, 32, 0, [3], pl([[50.1, 5], [50.1, 4.9]])]]), b = E.parse([[10, 11, 8000, 32, 0, [3], pl([[50.1, 4.9], [50.1, 4.8]])]]), Q = E.join(G, a, b), on = E.reach(Q, { e: 0, t: .4 }, 39);
+  assert.equal(Q.E[4], G.E[4]); near(on.D[11], 26000 + 15000); assert.equal(E.reach(Q, { e: 0, t: .4 }, 7).D[11], Infinity);
+  const s = E.span(Q, on); Q.E.forEach((e, i) => { const p = E.pieces(Q, on, i, Infinity); if (!p.length) return assert.equal(s.lo[i], Infinity); near(s.lo[i], Math.min(...p.map(x => x[2]))); near(s.hi[i], Math.max(...p.map(x => x[3]))); });
+}
 console.log('engine ok');

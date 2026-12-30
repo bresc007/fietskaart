@@ -84,7 +84,7 @@ jobs:
           # Suspicious data becomes a pre-release, so the newest good release stays "latest".
           if [ "$CODE" = 3 ]; then kind=--prerelease; else kind=--latest; fi
           gh release create "$TAG" $kind --target "$GITHUB_SHA" --title "Fietsdata ${TAG#data-}" --notes-file landen/overzicht.md \
-            landen/* raw/planet.json.gz raw/planet-junctions.json.gz kaart.tar.gz
+            landen/* raw/planet.json.gz raw/planet-junctions.json.gz raw/planet-regional.json.gz kaart.tar.gz
           if [ "$CODE" = 3 ]; then
             { echo "De nieuwe data wijkt sterk af van de vorige. Ze staat klaar als [pre-release $TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG) en wordt nog niet gebruikt. Klopt ze toch, zet die release dan op \"latest\"."; echo
               node -e 'for (const w of JSON.parse(require("fs").readFileSync("landen/overzicht.json")).waarschuwingen) console.log("- " + w)'; } > issue.md
