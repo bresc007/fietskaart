@@ -1,6 +1,7 @@
 // Checks the drawn-profile search on the real network: draws the profile of an existing ride and looks for it.
 const assert = require('node:assert'), fs = require('node:fs'), M = require('./site/match.js');
-const read = f => JSON.parse(fs.readFileSync(__dirname + '/site/' + f)), G = M.build(read('teken-wegen.json'), read('teken-punten.json'));
+const net = M.join(['50.5_3'].map(k => M.cell(JSON.parse(fs.readFileSync(`${__dirname}/site/teken/${k}.json`))))), G = M.build(net.rows, net.points);
+assert.deepEqual(M.unpack('_p~iF~ps|U_ulLnnqC_mqNvxq`@', 2), [3850000, -12020000, 4070000, -12095000, 4325200, -12645300]);
 assert.equal(M.climb([0, 50, 20, 60]), 90); assert.equal(M.climb([0, 2, 0, 2, 0]), 0); assert.equal(M.climb([50, 0, 30]), 30);
 const same = M.compare([0, 10, 0], [0, 10, 0]); assert.equal(same.off, 0); assert.equal(same.shape, 0);
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, mean = a => a.reduce((x, y) => x + y, 0) / a.length;

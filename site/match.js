@@ -5,6 +5,16 @@
 // longer get back to the start in time are dropped, and riding the same road twice costs extra.
 const Match = (() => {
   const BIN = 250;
+  // Numbers packed as text: differences, five bits per character; k values take turns (2 for latitude, longitude).
+  function unpack(s, k = 1) { const o = []; for (let i = 0; i < s.length;) { let r = 0, b, q = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << q; q += 5; } while (b >= 32); o.push((r & 1 ? ~(r >> 1) : r >> 1) + (o.length >= k ? o[o.length - k] : 0)); } return o; }
+  // One network out of map cells. A cell file holds [id, lat, lon, number], [id, id, metres, directions, group, heights, line] and [place, lat, lon, rank, country].
+  function join(cells) {
+    const id = new Map(), points = [], gid = [], rows = []; let g = 0;
+    for (const c of cells) for (const r of c.points) if (!id.has(r[0])) { id.set(r[0], points.length); gid.push(r[0]); points.push([r[1], r[2], r[3]]); }
+    for (const c of cells) { for (const r of c.rows) rows.push([id.get(r[0]), id.get(r[1]), r[2], r[3], r[4] + g, r[5], r[6]]); g += c.rows.length; }
+    return { points, rows, id, gid };
+  }
+  function cell(list) { const c = { points: [], rows: [], places: [] }; for (const r of list) if (typeof r[0] === 'string') c.places.push(r); else if (r.length === 4) c.points.push(r); else c.rows.push([...r.slice(0, 5), unpack(r[5]).map(v => v / 10), unpack(r[6], 2).map(v => v / 1e5)]); return c; }
   // rows: [u, v, metres, directions (1 forward, 3 both), road group, heights at equal steps, line]
   function build(rows, points) {
     const n = points.length, A = [], out = Array.from({ length: n }, () => []), into = Array.from({ length: n }, () => []);
@@ -16,16 +26,16 @@ const Match = (() => {
     return { n, A, out, into, H, points };
   }
   // Shortest way back to s after riding an arc, without turning around on the spot.
-  function back(G, s) {
+  function back(G, s, max = Infinity) {
     const D = new Float64Array(G.A.length).fill(Infinity), q = [], put = (d, k) => { if (d >= D[k]) return; D[k] = d; let lo = 0, hi = q.length; while (lo < hi) { const m = (lo + hi) >> 1; q[m][0] > d ? lo = m + 1 : hi = m; } q.splice(lo, 0, [d, k]); };
     for (const k of G.into[s]) put(0, k);
-    while (q.length) { const [d, k] = q.pop(); if (d > D[k]) continue; const e = G.A[k]; for (const p of G.into[e.a]) if (G.A[p].i !== e.i) put(d + e.len, p); }
+    while (q.length) { const [d, k] = q.pop(); if (d > D[k]) continue; const e = G.A[k]; for (const p of G.into[e.a]) if (G.A[p].i !== e.i) if (d + e.len <= max) put(d + e.len, p); }
     return D;
   }
   const at = (T, s) => { const x = Math.max(0, Math.min(1, s)) * (T.length - 1), i = Math.min(T.length - 2, x | 0); return T[i] + (T[i + 1] - T[i]) * (x - i); };
   // T: drawn heights relative to the start, at equal steps. D: wanted metres. Returns finished rides as lists of arcs.
   function search(G, s, T, D, { loop = true, width = 400, per = 4, avoid = null } = {}) {
-    const B = loop ? back(G, s) : null, max = D * 1.06, min = D * .94, L = Math.ceil(max / BIN) + 1, layers = Array.from({ length: L + 1 }, () => []), h0 = G.H[s], ends = [];
+    const max = D * 1.06, B = loop ? back(G, s, max) : null, min = D * .94, L = Math.ceil(max / BIN) + 1, layers = Array.from({ length: L + 1 }, () => []), h0 = G.H[s], ends = [];
     const span = Math.max(...T) - Math.min(...T), again = (8 + span * .35) ** 2; // cost per metre of a road ridden twice
     if (!G.out[s].length) return ends;
     layers[0].push({ x: s, d: 0, c: 0, arc: -1, up: null });
@@ -84,7 +94,7 @@ const Match = (() => {
     }
     return best.sort(by);
   }
-  return { build, back, search, profile, climb, compare, rate, find, at };
+  return { unpack, cell, join, build, back, search, profile, climb, compare, rate, find, at };
 })();
 if (typeof module !== 'undefined') module.exports = Match;
 else if (typeof importScripts === 'function') {

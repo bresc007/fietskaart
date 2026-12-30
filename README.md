@@ -18,16 +18,19 @@ Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 
 
 Zonder `--world` blijft het bij Europa. Een tweede keer met `--junctions` haalt de knooppuntnetwerken op. `build.mjs` neemt standaard België, Nederland en Frankrijk (`--junctions Belgium,Netherlands,France`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
 
-## Teken je rit (proef in de Vlaamse Ardennen)
+## Teken je rit
 
-`site/teken.html` is een tweede tab: kies een vertrekpunt en een afstand, teken een hoogteprofiel en krijg de drie ritten over het knooppuntennetwerk die er het best op lijken.
+`site/teken.html` is een tweede tab: kies een vertrekpunt en een afstand, teken een hoogteprofiel en krijg de drie ritten over het knooppuntennetwerk die er het best op lijken. Het werkt overal in Europa waar OpenStreetMap een knooppuntennetwerk kent.
 
-    pip install numpy pillow
-    python3 pipeline/relief.py && node pipeline/plaatsen.mjs   # netwerk, hoogtes en reliëfkaart
+    pip install osmium numpy scipy pillow
+    python3 pipeline/fetch_planet.py --mode bike --junctions --out raw      # de netwerken
+    python3 pipeline/oneway.py --raw raw/planet-junctions.json.gz --key planet/pbf/2026/planet-261221.osm.pbf   # eenrichtingsstraten, zelfde wereldbestand
+    node pipeline/plaatsen.mjs
+    python3 pipeline/relief.py --raw raw/planet-junctions.json.gz --oneway raw/oneway.json --out site/teken   # kaartvakken met wegen, hoogtes en relief
     node test-match.cjs                                        # tekent bestaande ritten en zoekt ze terug
-    node shot-teken.cjs /tmp                                   # schermafdrukken, vraagt Playwright
+    node shot-teken.cjs /tmp                                   # schermafdrukken, vraagt Playwright en site/land.json
 
-De zoekmethode staat in `site/match.js`. Een ander gebied kan met `--bbox zuid,west,noord,oost`; de hoogtes komen uit [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). De bestanden `site/teken-wegen.json` en `site/teken-punten.json` bevatten OpenStreetMap-data en vallen onder de ODbL.
+De pagina laadt alleen de kaartvakken rond het vertrekpunt. De zoekmethode staat in `site/match.js`. De hoogtes komen uit [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). De bestanden in `site/teken/` bevatten OpenStreetMap-data en vallen onder de ODbL; alleen het vak voor de test staat in deze repository.
 
 Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en bruggen kloppen niet precies. De zoekmethode bekijkt niet elke mogelijke rit. Kasseien en verkeer tellen niet mee.
 
