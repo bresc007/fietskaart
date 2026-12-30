@@ -18,6 +18,19 @@ Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 
 
 Zonder `--world` blijft het bij Europa. `--junctions` haalt de knooppuntnetwerken op, voor de volgende stap. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
 
+## Teken je rit (proef in de Vlaamse Ardennen)
+
+`site/teken.html` is een tweede tab: kies een vertrekpunt en een afstand, teken een hoogteprofiel en krijg de drie ritten over het knooppuntennetwerk die er het best op lijken.
+
+    pip install numpy pillow
+    python3 pipeline/relief.py && node pipeline/plaatsen.mjs   # netwerk, hoogtes en reliëfkaart
+    node test-match.cjs                                        # tekent bestaande ritten en zoekt ze terug
+    node shot-teken.cjs /tmp                                   # schermafdrukken, vraagt Playwright
+
+De zoekmethode staat in `site/match.js`. Een ander gebied kan met `--bbox zuid,west,noord,oost`; de hoogtes komen uit [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). De bestanden `site/teken-wegen.json` en `site/teken-punten.json` bevatten OpenStreetMap-data en vallen onder de ODbL.
+
+Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en bruggen kloppen niet precies. De zoekmethode bekijkt niet elke mogelijke rit. Kasseien en verkeer tellen niet mee.
+
 ## Bestanden
 
 - `pipeline/`: routes ophalen en omzetten naar een netwerk (`net.json`, `routes.json`, `places.json`, `land.json`, `meta.json`)
