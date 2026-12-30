@@ -10,18 +10,28 @@ const t0 = Date.now(), log = (...x) => console.log(((Date.now() - t0) / 1000).to
 // 1. read tiles, dropping ways that several tiles return
 const shards = Array.from({ length: 16 }, () => new Map()), lat = [], lon = [];
 const nid = (id, p) => { const m = shards[id % 16]; let i = m.get(id); if (i === undefined) { i = lat.length; m.set(id, i); lat.push(p.lat); lon.push(p.lon); } return i; };
-const rels = new Map(), ways = new Map(); let newest = '';
+const rels = new Map(), ways = new Map(), numbers = []; let newest = '';
+// Junction networks (knooppunten) come from a file of their own (fetch_planet.py --junctions) and only for these countries.
+const JUNCTIONS = String(a.junctions || 'Belgium,Netherlands,France').split(','), topo = require('topojson-client'), atlas = require('world-atlas/countries-50m.json'), world = topo.feature(atlas, atlas.objects.countries).features;
+const shapes = world.flatMap(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map(([ring]) => ({ yes: JUNCTIONS.includes(f.properties.name), ring, b: ring.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [999, 999, -999, -999]) }))).filter(p => p.b[2] > -10 && p.b[0] < 25 && p.b[3] > 35);
+const inside = (x, y, ring) => { let o = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const p = ring[i], q = ring[j]; if (p[1] > y !== q[1] > y && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0]) o = !o; } return o; };
+const wanted = (x, y) => { let near = false; for (const p of shapes) { if (x < p.b[0] - .05 || x > p.b[2] + .05 || y < p.b[1] - .05 || y > p.b[3] + .05) continue; if (inside(x, y, p.ring)) return p.yes; if (p.yes && p.ring.some(q => Math.abs(q[0] - x) < .15 && Math.abs(q[1] - y) < .1)) near = true; } return near; }; // the outlines are coarse, so a point just off the coast counts
 async function* elements(file) { // the planet file has one element per line, too much for a single JSON.parse
   const gz = fs.createReadStream(file).pipe(zlib.createGunzip()); let first = true; const stamp = j => { newest = [newest, j.osm3s?.timestamp_osm_base || ''].sort().pop(); };
   if (!/planet/.test(path.basename(file))) { const j = JSON.parse(zlib.gunzipSync(fs.readFileSync(file))); stamp(j); yield* j.elements; return; }
   for await (const l of readline.createInterface({ input: gz, crlfDelay: Infinity })) { if (first) { stamp(JSON.parse(l + ']}')); first = false; } else if (l[0] === '{') yield JSON.parse(l.endsWith(',') ? l.slice(0, -1) : l); }
 }
 for (const f of fs.readdirSync(inp).filter(f => f.endsWith('.json.gz'))) {
+  const junctions = /junctions/.test(f);
   for await (const e of elements(path.join(inp, f))) {
+    if (junctions) {
+      if (e.type === 'node') { numbers.push([e.id, e.ref, e.lat, e.lon]); continue; } if (e.type !== 'way') continue;
+      const g = e.geometry.filter(Boolean), m = g[g.length >> 1]; if (!m || !wanted(m.lon, m.lat)) continue; const old = ways.get(e.id); if (old) { old.k = 1; continue; }
+    }
     if (e.type === 'relation') { if (!rels.has(e.id)) rels.set(e.id, { t: e.tags || {}, w: e.members.filter(m => m.type === 'way').map(m => m.ref) }); }
     else if (e.type === 'way' && !ways.has(e.id) && e.geometry) {
       const n = []; e.nodes.forEach((id, k) => { if (e.geometry[k]) n.push(nid(id, e.geometry[k])); });
-      ways.set(e.id, { n, ferry: e.tags?.route === 'ferry', r: [] });
+      ways.set(e.id, { n, ferry: e.tags?.route === 'ferry', r: [], k: junctions ? 1 : 0 });
     }
   }
 }
@@ -43,10 +53,12 @@ for (const [id, { t, w }] of [...rels].sort((p, q) => (q[1].t.type === 'superrou
 // 3. segments between raw nodes
 const sets = [], skey = new Map(), sa = [], sb = [], ss = [], sf = [], seen = new Map();
 const setId = r => { const k = r.join(); let i = skey.get(k); if (i === undefined) { i = sets.length; skey.set(k, i); sets.push(r); } return i; };
-for (const w of ways.values()) {
-  if (!w.r.length) continue; const s = setId(w.r.sort((x, y) => x - y));
+const JUNCTION = routes.length; routes.push(['', 'Knooppunten', 4, 'https://knooppuntnet.nl/']);
+const segments = only => { for (const w of ways.values()) {
+  if (only ? w.r.length || !w.k : !w.r.length) continue; const s = setId(w.r.sort((x, y) => x - y).concat(w.k ? [JUNCTION] : []));
   for (let k = 1; k < w.n.length; k++) { const u = w.n[k - 1], v = w.n[k]; if (u !== v) { sa.push(u); sb.push(v); ss.push(s); sf.push(w.ferry ? 1 : 0); } }
-}
+} };
+segments(false); // the signposted routes first: they must hang together without the junctions, which the page loads later
 const NN = lat.length;
 function adjacency() { const h = new Int32Array(NN + 1); for (let i = 0; i < sa.length; i++) { h[sa[i] + 1]++; h[sb[i] + 1]++; } for (let i = 0; i < NN; i++) h[i + 1] += h[i]; const p = h.slice(), l = new Int32Array(sa.length * 2); for (let i = 0; i < sa.length; i++) { l[p[sa[i]]++] = i; l[p[sb[i]]++] = i; } return [h, l]; }
 let [h, l] = adjacency();
@@ -55,25 +67,30 @@ let [h, l] = adjacency();
 const comp = new Int32Array(NN); for (let i = 0; i < NN; i++) comp[i] = i;
 const find = x => { while (comp[x] !== x) x = comp[x] = comp[comp[x]]; return x; };
 for (let i = 0; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]);
-const CELL = 0.01, grid = new Map(), ck = (y, x) => y * 100000 + x, used = i => h[i + 1] > h[i];
+const CELL = 0.01, ck = (y, x) => y * 100000 + x, used = i => h[i + 1] > h[i];
+let bridged = 0;
+function bridge(BRIDGE, loose) {
+const grid = new Map(), extra = [];
 for (let i = 0; i < NN; i++) if (used(i)) { const k = ck(Math.floor(lat[i] / CELL) + 9000, Math.floor(lon[i] / CELL) + 18000); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(i); }
 function near(from, to, max) { // is `to` within `max` metres over the network?
   const d = new Map([[from, 0]]), q = [from];
   while (q.length) { const u = q.shift(), du = d.get(u); if (u === to) return true; for (let k = h[u]; k < h[u + 1]; k++) { const s = l[k], v = sa[s] === u ? sb[s] : sa[s], n = du + hav(lat[u], lon[u], lat[v], lon[v]); if (n <= max && n < (d.get(v) ?? Infinity)) { d.set(v, n); q.push(v); } } }
   return false;
 }
-let bridged = 0; const extra = [];
-for (let i = 0; i < NN; i++) if (h[i + 1] - h[i] === 1) {
+for (let i = 0; i < NN; i++) if (h[i + 1] - h[i] === 1 && loose(l[h[i]])) {
   const y = Math.floor(lat[i] / CELL) + 9000, x = Math.floor(lon[i] / CELL) + 18000, wx = Math.ceil(BRIDGE / (CELL * 111320 * Math.cos(lat[i] * rad))), c = [];
   for (let dy = -1; dy <= 1; dy++) for (let dx = -wx; dx <= wx; dx++) for (const j of grid.get(ck(y + dy, x + dx)) || []) if (j !== i) { const d = hav(lat[i], lon[i], lat[j], lon[j]); if (d <= BRIDGE) c.push([d, j]); }
   c.sort((p, q) => p[0] - q[0]);
   let done = 0; const tried = new Set();
   for (const [d, j] of c) { const other = find(i) !== find(j), key = find(j); if (other ? true : (!tried.has(key) && tried.add(key) && !near(i, j, Math.max(1500, d * 5)))) { extra.push([i, j]); comp[find(i)] = find(j); bridged++; done = 1; } if (done) break; }
 }
+return extra;
+}
+const extra = bridge(BRIDGE, () => true);
 // 4b. links between the pieces that are still loose, so that the whole world hangs together: each piece gets the
 // shortest straight line to another piece until one is left. The page draws and names them apart from real routes.
+function join() {
 const links = [];
-{
   const pts = []; for (let i = 0; i < NN; i++) if (used(i) && (i % 20 === 0 || h[i + 1] - h[i] !== 2)) pts.push(i);
   const n = pts.length, X = new Float64Array(n * 3); pts.forEach((i, k) => { const a = lat[i] * rad, o = lon[i] * rad; X[3 * k] = Math.cos(a) * Math.cos(o); X[3 * k + 1] = Math.cos(a) * Math.sin(o); X[3 * k + 2] = Math.sin(a); });
   const LEAF = 16, tree = [], order = Int32Array.from({ length: n }, (_, k) => k);
@@ -88,23 +105,34 @@ const links = [];
     for (let k = 0; k < n; k++) if (C[k] !== biggest) { let b = best.get(C[k]); if (!b) best.set(C[k], b = { d: 9, u: 0, v: 0 }); seek(root, k, b); }
     for (const b of [...best.values()].sort((p, q) => p.d - q.d)) { const u = pts[b.u], v = pts[b.v]; if (find(u) !== find(v)) { comp[find(u)] = find(v); links.push([u, v]); } }
   }
-  log(links.length, 'links between loose pieces');
+  log(links.length, 'links between loose pieces'); return links;
 }
+const links = join();
 const none = setId([]); for (const [u, v] of links) { sa.push(u); sb.push(v); ss.push(none); sf.push(3); }
 for (const [u, v] of extra) { sa.push(u); sb.push(v); ss.push(none); sf.push(2); }
-[h, l] = adjacency(); log(bridged, 'gaps bridged');
+log(bridged, 'gaps bridged');
+
+// 4c. the junction networks, with only the smallest gaps closed: a longer one could cross a canal
+const base = sa.length; segments(true); [h, l] = adjacency();
+for (let i = 0; i < NN; i++) comp[i] = i; for (let i = 0; i < sa.length; i++) if (sf[i] !== 3) comp[find(sa[i])] = find(sb[i]);
+for (const [u, v] of bridge(60, s => s >= base)) { sa.push(u); sb.push(v); ss.push(none); sf.push(5); }
+[h, l] = adjacency(); // with the junctions there, the loose pieces need other and shorter jumps: these replace the first ones
+for (let i = 0; i < base; i++) if (sf[i] === 3) sf[i] = 4; for (const [u, v] of join()) { sa.push(u); sb.push(v); ss.push(none); sf.push(6); }
+[h, l] = adjacency(); const number = new Map(); for (const [id, ref, la, lo] of numbers) { const i = shards[id % 16].get(id); if (i !== undefined && used(i) && wanted(lo, la)) number.set(i, String(ref)); }
+log(sa.length - base, 'junction segments,', number.size, 'of', numbers.length, 'numbers in use');
 
 // 5. merge chains of nodes into edges
-const isNode = i => { const d = h[i + 1] - h[i]; if (!d) return false; if (d !== 2) return true; const p = l[h[i]], q = l[h[i] + 1]; return ss[p] !== ss[q] || sf[p] !== sf[q]; };
+const isNode = i => { const d = h[i + 1] - h[i]; if (!d) return false; if (d !== 2 || number.has(i)) return true; const p = l[h[i]], q = l[h[i] + 1]; return ss[p] !== ss[q] || sf[p] !== sf[q]; };
 const id = new Int32Array(NN).fill(-1); let nc = 0; const done = new Uint8Array(sa.length), edges = [];
 const num = i => id[i] < 0 ? (id[i] = nc++) : id[i];
 function walk(u, s) { const pts = [u], first = s; let len = 0, c = u; for (;;) { done[s] = 1; const v = sa[s] === c ? sb[s] : sa[s]; len += hav(lat[c], lon[c], lat[v], lon[v]); pts.push(v); c = v; if (isNode(c) || c === u) break; const n = l[h[c]] === s ? l[h[c] + 1] : l[h[c]]; if (done[n]) break; s = n; } edges.push({ u: num(u), v: num(c), len, s: ss[first], f: sf[first], pts }); }
 for (let i = 0; i < NN; i++) if (isNode(i)) for (let k = h[i]; k < h[i + 1]; k++) if (!done[l[k]]) walk(i, l[k]);
 for (let s = 0; s < sa.length; s++) if (!done[s]) walk(sa[s], s); // closed loops
-log(edges.length, 'edges', nc, 'junctions');
+for (const e of edges) e.j = e.f >= 5 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length;
+log(edges.length, 'edges, of which', own, 'without junctions,', nc, 'nodes');
 
 // 6. simplify and write
-function simplify(p) { // Douglas-Peucker in metres
+function simplify(p, TOL) { // Douglas-Peucker in metres
   const n = p.length; if (n < 3) return p; const kx = 111320 * Math.cos(lat[p[0]] * rad), ky = 111320, keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const st = [[0, n - 1]];
   while (st.length) { const [i, j] = st.pop(), ax = lon[p[i]] * kx, ay = lat[p[i]] * ky, bx = lon[p[j]] * kx - ax, by = lat[p[j]] * ky - ay, L = bx * bx + by * by; let m = 0, mi = -1;
     for (let k = i + 1; k < j; k++) { const x = lon[p[k]] * kx - ax, y = lat[p[k]] * ky - ay, t = L ? Math.max(0, Math.min(1, (x * bx + y * by) / L)) : 0, d = Math.hypot(x - t * bx, y - t * by); if (d > m) { m = d; mi = k; } }
@@ -114,30 +142,32 @@ function simplify(p) { // Douglas-Peucker in metres
 const enc = v => { let s = ''; v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
 const rows = []; let km = 0, verts = 0; const byLevel = {};
 for (const e of edges) {
-  e.p = simplify(e.pts); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = e.f === 3 && Math.abs(lon[e.p[0]] - lon[e.p[1]]) > 180; for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
+  e.p = simplify(e.pts, e.j ? 20 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6].includes(e.f) && Math.abs(lon[e.p[0]] - lon[e.p[1]]) > 180; for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
   let lv = 0; for (const r of sets[e.s]) lv |= routes[r][2]; if (e.f < 2) { km += e.len / 1000; const b = lv & 1 ? 1 : lv & 2 ? 2 : 4; byLevel[b] = (byLevel[b] || 0) + e.len / 1000; }
-  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f, sets[e.s], s]);
+  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 ? 2 : e.f === 6 ? 3 : e.f, sets[e.s], s]);
 }
 fs.mkdirSync(out, { recursive: true }); const write = (n, r) => { fs.writeFileSync(path.join(out, n), '[\n' + r.map(x => JSON.stringify(x)).join(',\n') + '\n]\n'); log(n, r.length, (fs.statSync(path.join(out, n)).size / 1e6).toFixed(1) + ' MB'); };
-write('net.json', rows); write('routes.json', routes);
+write('net.json', rows.slice(0, own)); write('knoop-net.json', rows.slice(own)); write('knoop-punten.json', [...number].filter(([i]) => id[i] >= 0).map(([i, ref]) => [id[i], ref])); write('routes.json', routes);
 
 // 7. places on the network: closest edge within 4 km, with the distance along it
 const cell = new Map(), C = 0.05; edges.forEach((e, i) => { if (e.f) return; for (let k = 1; k < e.p.length; k++) { const y0 = lat[e.p[k - 1]], x0 = lon[e.p[k - 1]], y1 = lat[e.p[k]], x1 = lon[e.p[k]], n = Math.max(1, Math.ceil(Math.max(Math.abs(y1 - y0), Math.abs(x1 - x0)) / C)); let last; for (let t = 0; t <= n; t++) { const q = ck(Math.floor((y0 + (y1 - y0) * t / n) / C) + 1800, Math.floor((x0 + (x1 - x0) * t / n) / C) + 3600); if (q !== last) { last = q; let g = cell.get(q); if (!g) cell.set(q, g = []); g.push([i, k]); } } } });
 const DUTCH = { BE: 'Brussels=Brussel,Liège=Luik,Namur=Namen,Mons=Bergen,Tournai=Doornik,Mouscron=Moeskroen,Ostend=Oostende,Arlon=Aarlen', FR: 'Paris=Parijs,Lille=Rijsel,Dunkerque=Duinkerke,Strasbourg=Straatsburg,Marseille=Marseille,Nice=Nice', DE: 'Berlin=Berlijn,Köln=Keulen,Aachen=Aken,Trier=Trier,Munich=München,Nuremberg=Neurenberg,Hannover=Hannover', GB: 'London=Londen,Edinburgh=Edinburgh,Canterbury=Canterbury', IT: 'Milan=Milaan,Venice=Venetië,Florence=Florence,Naples=Napels,Turin=Turijn,Genoa=Genua', CH: 'Basel=Bazel,Genève=Genève,Geneva=Genève', AT: 'Vienna=Wenen', DK: 'Copenhagen=Kopenhagen', PL: 'Warsaw=Warschau,Kraków=Krakau', CZ: 'Prague=Praag', HU: 'Budapest=Boedapest', RO: 'Bucharest=Boekarest', RS: 'Belgrade=Belgrado', PT: 'Lisbon=Lissabon', GR: 'Athens=Athene', ES: 'Seville=Sevilla', NL: 'The Hague=Den Haag', LU: 'Luxembourg=Luxemburg', RU: 'Moscow=Moskou', UA: 'Kiev=Kyiv,Kyiv=Kyiv' };
 const dutch = (n, c) => (DUTCH[c] || '').split(',').find(x => x.startsWith(n + '='))?.split('=')[1] || n;
-const cities = require('all-the-cities'), places = [];
+const cities = require('all-the-cities'), places = [], better = [];
+for (const all of [false, true]) {
 for (const c of cities) {
-  const [x, y] = c.loc.coordinates; if (c.population < 2000 || /PPLX/.test(c.featureCode)) continue;
+  const [x, y] = c.loc.coordinates; if (c.population < (all ? 1000 : 2000) || /PPLX/.test(c.featureCode) || all && !wanted(x, y)) continue;
   const kx = 111320 * Math.cos(y * rad), ky = 111320; const far = c.population >= 1e5 ? 8000 : 4000, wy = Math.ceil(far / (C * ky)); let b = [far]; const wx = Math.ceil(far / (C * kx)); // the centre of a big city can lie further from a route
-  for (let dy = -wy; dy <= wy; dy++) for (let dx = -wx; dx <= wx; dx++) for (const [i, k] of cell.get(ck(Math.floor(y / C) + 1800 + dy, Math.floor(x / C) + 3600 + dx)) || []) { const p = edges[i].p, ax = (lon[p[k - 1]] - x) * kx, ay = (lat[p[k - 1]] - y) * ky, bx = (lon[p[k]] - x) * kx - ax, by = (lat[p[k]] - y) * ky - ay, L = bx * bx + by * by, t = L ? Math.max(0, Math.min(1, -(ax * bx + ay * by) / L)) : 0, d = Math.hypot(ax + t * bx, ay + t * by); if (d < b[0]) b = [d, i, k, t]; }
+  for (let dy = -wy; dy <= wy; dy++) for (let dx = -wx; dx <= wx; dx++) for (const [i, k] of cell.get(ck(Math.floor(y / C) + 1800 + dy, Math.floor(x / C) + 3600 + dx)) || []) { if (!all && i >= own) continue; const p = edges[i].p, ax = (lon[p[k - 1]] - x) * kx, ay = (lat[p[k - 1]] - y) * ky, bx = (lon[p[k]] - x) * kx - ax, by = (lat[p[k]] - y) * ky - ay, L = bx * bx + by * by, t = L ? Math.max(0, Math.min(1, -(ax * bx + ay * by) / L)) : 0, d = Math.hypot(ax + t * bx, ay + t * by); if (d < b[0]) b = [d, i, k, t]; }
   if (b.length < 2) continue;
   const p = edges[b[1]].p; let tot = 0, at = 0; for (let k = 1; k < p.length; k++) { const s = hav(lat[p[k - 1]], lon[p[k - 1]], lat[p[k]], lon[p[k]]); if (k < b[2]) at += s; else if (k === b[2]) at += s * b[3]; tot += s; }
-  const nm = dutch(c.name, c.country); places.push([nm, c.country, +y.toFixed(4), +x.toFixed(4), c.population, b[1], +(tot ? at / tot : 0).toFixed(4), Math.round(b[0]), ...(nm === c.name ? [] : [c.name])]);
+  const nm = dutch(c.name, c.country); if (all && b[1] < own && c.population >= 2000) continue; (all ? better : places).push([nm, c.country, +y.toFixed(4), +x.toFixed(4), c.population, b[1], +(tot ? at / tot : 0).toFixed(4), Math.round(b[0]), ...(nm === c.name ? [] : [c.name])]);
 }
-places.sort((p, q) => q[4] - p[4]); write('places.json', places);
+}
+places.sort((p, q) => q[4] - p[4]); write('places.json', places); better.sort((p, q) => q[4] - p[4]); write('knoop-plaatsen.json', better); // places that lie closer to a junction network, or only near one
 
 // 8. country outlines
-const topo = require('topojson-client'), w = require('world-atlas/countries-50m.json'), world = topo.feature(w, w.objects.countries).features, land = [];
+const land = [];
 for (const f of world) for (const poly of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) { const r = poly[0]; if (r.some(([, y]) => y > -60)) { let part = []; r.forEach(([x, y], i) => { if (i && Math.abs(x - r[i - 1][0]) > 180 || Math.abs(x) > 179.99) { if (part.length > 1) land.push(part); part = []; } if (Math.abs(x) <= 179.99) part.push([+x.toFixed(2), +y.toFixed(2)]); }); if (part.length > 1) land.push(part); } } // cut at the date line
 write('land.json', land);
 fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, routes: routes.length, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, test: !!a.test }]) + '\n');

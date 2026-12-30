@@ -49,11 +49,11 @@ summary{cursor:pointer;min-height:44px;padding-top:12px;margin-bottom:-10px;font
 <section id="find"><input id="q" type="search" placeholder="Zoek een vertrekplaats" aria-label="Zoek een vertrekplaats" autocomplete="off"><ul id="hits"></ul></section>
 <section><h1 id="name">Fietskaart</h1>
 <label for="dist" class="far"><strong id="distO"></strong><span id="timeO"></span></label><input id="dist" type="range" min="0" value="0" aria-label="Afstand">
-<p id="sum" aria-live="polite">Routes laden…</p>
+<p id="sum" aria-live="polite">Routes laden…</p><small id="more" hidden>Knooppunten laden…</small>
 <details id="opts"><summary>Instellingen</summary>
 <div class="set"><label for="hours">Uur per dag</label><input id="hours" type="range" min="1" max="12"><output id="hoursO"></output>
 <label for="speed">Snelheid</label><input id="speed" type="range" min="3" max="35"><output id="speedO"></output></div>
-<div class="nets"><label><input type="checkbox" id="n1" checked>EuroVelo</label><label><input type="checkbox" id="n2" checked>Nationaal en LF</label><label id="n4l"><input type="checkbox" id="n4" checked>Regionaal</label></div>
+<div class="nets"><label><input type="checkbox" id="n1" checked>EuroVelo</label><label><input type="checkbox" id="n2" checked>LF en nationale routes</label><label id="n4l"><input type="checkbox" id="n4" checked>Knooppunten (België, Nederland, Frankrijk)</label></div>
 <div class="nets"><label><input type="checkbox" id="n8" checked>Losse stukken en continenten verbinden</label></div>
 <div id="ramp"></div><div class="ends"><small>dag 1</small><small id="rampE"></small></div>
 <small>Een stippellijn is een sprong zonder bewegwijzerde route, in vogelvlucht. Sprongen en overzetboten tellen mee als fietsafstand. Fietstijd zonder pauzes of hoogtemeters.</small></details></section>
@@ -61,4 +61,4 @@ summary{cursor:pointer;min-height:44px;padding-top:12px;margin-bottom:-10px;font
 <div id="zoom"><button id="zin" aria-label="Inzoomen">+</button><button id="zout" aria-label="Uitzoomen">−</button></div>
 <section id="trip" hidden><button id="shut" aria-label="Sluiten">×</button><h2 id="tn"></h2><p><b id="tk"></b></p><ol id="tl"></ol><button class="go" id="go">Vertrek hier</button></section>
 <div id="foot">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://www.geonames.org">GeoNames</a><span id="stamp"></span>, <a href="https://github.com/bresc007/fietskaart">Broncode</a></div>
-<script src="engine.js"></script><script src="app.js"></script></body></html>
+<script src="engine.js"></script><script src="app.js"></script><script src="reizen.js"></script></body></html>

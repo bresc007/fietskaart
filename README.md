@@ -16,7 +16,7 @@ Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes 
 
 Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 33 GB, of enkele landen met `--only netherlands,belgium`). `pipeline/fetch.mjs` haalt dezelfde routes via Overpass. Dat is handig voor een klein gebied (`--bbox`), niet voor commercieel gebruik of heel Europa.
 
-Zonder `--world` blijft het bij Europa. `--junctions` haalt de knooppuntnetwerken op, voor de volgende stap. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
+Zonder `--world` blijft het bij Europa. Een tweede keer met `--junctions` haalt de knooppuntnetwerken op. `build.mjs` neemt standaard België, Nederland en Frankrijk (`--junctions Belgium,Netherlands,France`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
 
 ## Teken je rit (proef in de Vlaamse Ardennen)
 
@@ -42,6 +42,8 @@ Lange reizen die mensen zelf reden en onder een open licentie deelden, als apart
 - `site/app.js`, `site/index.html`: de kaart
 
 Elke route verwijst door naar haar bron: haar eigen website, of anders haar pagina op OpenStreetMap.
+
+De kaart biedt `window.Kaart` aan voor extra lagen, zoals `site/reizen.js`.
 
 ## Grenzen van deze POC
 
