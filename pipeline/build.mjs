@@ -85,6 +85,24 @@ if (a.reizen) {
     fresh.forEach(put); journeys++; routes.push(['', j.titel + ', gefietst door ' + j.maker, 8, j.website || j.bron]); log(j.id, Math.round(metres / 1000), 'km where there is no route');
   }
 }
+
+// 3c. boats that take passengers with a bicycle (pipeline/boten.json), so that only the seas without one get a straight jump.
+// A port hangs on the closest route in its own country; a boat without a route near its ports hangs together with the rest through join().
+const BOAT = 9, PORT = 10, HARBOUR = 130000, sea = new Set(), docks = new Set(); let boats = 0;
+if (!a['zonder-boten']) {
+  const list = JSON.parse(fs.readFileSync(new URL('./boten.json', import.meta.url))), blocks = new Map(), ports = new Map(), own = c => world.filter(f => f.properties.name === c).flatMap(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map(q => q[0]));
+  for (let i = 0; i < sa.length; i++) for (const n of [sa[i], sb[i]]) { const k = Math.floor(lat[n] * 10) + ',' + Math.floor(lon[n] * 10); let g = blocks.get(k); if (!g) blocks.set(k, g = []); if (g.at(-1) !== n) g.push(n); }
+  const port = (p, name, country) => { let q = ports.get(name); if (q) return q; const rings = own(country); if (!rings.length) throw Error('unknown country ' + country); let b = [HARBOUR, -1];
+    const near = []; for (const [k, g] of blocks) { const [y, x] = k.split(',').map(v => v / 10 + .05); if (Math.abs(y - p[0]) > 3) continue; const d = hav(...p, y, x); if (d < HARBOUR + 1e4) near.push([d, g]); }
+    for (const [d, g] of near.sort((u, v) => u[0] - v[0])) { if (d - 1e4 > b[0]) break; for (const n of g) { const e = hav(...p, lat[n], lon[n]); if (e < b[0] && rings.some(r => inside(lon[n], lat[n], r))) b = [e, n]; } }
+    q = { i: lat.length, link: b[1], d: b[0] }; lat.push(p[0]); lon.push(p[1]); docks.add(q.i); ports.set(name, q); return q; };
+  const ends = list.map(b => [port(b.lijn[0], b.van, b.landen[0]), port(b.lijn.at(-1), b.naar, b.landen[1])]);
+  list.forEach((b, k) => { const [p, q] = ends[k];
+    const set = setId([routes.length]); let o = p.i; b.lijn.forEach((c, n) => { if (!n) return; let i = q.i; if (n < b.lijn.length - 1) { i = lat.length; lat.push(c[0]); lon.push(c[1]); sea.add(i); } sa.push(o); sb.push(i); ss.push(set); sf.push(BOAT); o = i; });
+    routes.push(['', `Boot ${b.van} – ${b.naar}`, 8, b.bron, { van: [b.van, ...b.lijn[0]], naar: [b.naar, ...b.lijn.at(-1)], uren: b.uren, fiets: b.fiets, door: b.door, nota: b.nota }]); boats++; });
+  for (const [name, p] of ports) if (p.link >= 0) { sa.push(p.i); sb.push(p.link); ss.push(setId([])); sf.push(PORT); log(name, Math.round(p.d / 1000), 'km from a route'); }
+  log(boats, 'boats');
+}
 const NN = lat.length;
 function adjacency() { const h = new Int32Array(NN + 1); for (let i = 0; i < sa.length; i++) { h[sa[i] + 1]++; h[sb[i] + 1]++; } for (let i = 0; i < NN; i++) h[i + 1] += h[i]; const p = h.slice(), l = new Int32Array(sa.length * 2); for (let i = 0; i < sa.length; i++) { l[p[sa[i]]++] = i; l[p[sb[i]]++] = i; } return [h, l]; }
 let [h, l] = adjacency();
@@ -117,7 +135,7 @@ const extra = bridge(BRIDGE, () => true);
 // shortest straight line to another piece until one is left. The page draws and names them apart from real routes.
 function join() {
 const links = [];
-  const pts = []; for (let i = 0; i < NN; i++) if (used(i) && (i % 20 === 0 || h[i + 1] - h[i] !== 2)) pts.push(i);
+  const pts = []; for (let i = 0; i < NN; i++) if (used(i) && !sea.has(i) && (i % 20 === 0 || h[i + 1] - h[i] !== 2 || docks.has(i))) pts.push(i);
   const n = pts.length, X = new Float64Array(n * 3); pts.forEach((i, k) => { const a = lat[i] * rad, o = lon[i] * rad; X[3 * k] = Math.cos(a) * Math.cos(o); X[3 * k + 1] = Math.cos(a) * Math.sin(o); X[3 * k + 2] = Math.sin(a); });
   const LEAF = 16, tree = [], order = Int32Array.from({ length: n }, (_, k) => k);
   const make = (a, b) => { const lo = [2, 2, 2], hi = [-2, -2, -2]; for (let k = a; k < b; k++) for (let d = 0; d < 3; d++) { const v = X[3 * order[k] + d]; if (v < lo[d]) lo[d] = v; if (v > hi[d]) hi[d] = v; } const t = { a, b, lo, hi, c: -1 }; tree.push(t); if (b - a > LEAF) { const d = [0, 1, 2].sort((p, q) => hi[q] - lo[q] - hi[p] + lo[p])[0]; order.subarray(a, b).sort((p, q) => X[3 * p + d] - X[3 * q + d]); const m = (a + b) >> 1; t.l = make(a, m); t.r = make(m, b); } return t; };
@@ -170,7 +188,7 @@ const rows = []; let km = 0, verts = 0; const byLevel = {};
 for (const e of edges) {
   e.p = simplify(e.pts, e.j ? 20 : e.f >= TRACK ? 150 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6].includes(e.f) && Math.abs(lon[e.p[0]] - lon[e.p[1]]) > 180; for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
   let lv = 0; for (const r of sets[e.s]) lv |= routes[r][2]; if (e.f < 2) { km += e.len / 1000; const b = lv & 1 ? 1 : lv & 2 ? 2 : 4; byLevel[b] = (byLevel[b] || 0) + e.len / 1000; }
-  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 ? 2 : e.f === 6 || e.f === SKETCH ? 3 : e.f === TRACK ? 5 : e.f, sets[e.s], s]);
+  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 ? 2 : e.f === 6 || e.f === SKETCH || e.f === PORT ? 3 : e.f === BOAT ? 7 : e.f === TRACK ? 5 : e.f, sets[e.s], s]);
 }
 fs.mkdirSync(out, { recursive: true }); const write = (n, r) => { fs.writeFileSync(path.join(out, n), '[\n' + r.map(x => JSON.stringify(x)).join(',\n') + '\n]\n'); log(n, r.length, (fs.statSync(path.join(out, n)).size / 1e6).toFixed(1) + ' MB'); };
 write('net.json', rows.slice(0, own)); write('knoop-net.json', rows.slice(own)); write('knoop-punten.json', [...number].filter(([i]) => id[i] >= 0).map(([i, ref]) => [id[i], ref])); write('routes.json', routes);
@@ -196,5 +214,5 @@ places.sort((p, q) => q[4] - p[4]); write('places.json', places); better.sort((p
 const land = [];
 for (const f of world) for (const poly of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) { const r = poly[0]; if (r.some(([, y]) => y > -60)) { let part = []; r.forEach(([x, y], i) => { if (i && Math.abs(x - r[i - 1][0]) > 180 || Math.abs(x) > 179.99) { if (part.length > 1) land.push(part); part = []; } if (Math.abs(x) <= 179.99) part.push([+x.toFixed(2), +y.toFixed(2)]); }); if (part.length > 1) land.push(part); } } // cut at the date line
 write('land.json', land);
-fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, routes: routes.length - journeys, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, near: [...new Set([...number.keys()].map(i => Math.floor(lat[i]) + '_' + Math.floor(lon[i])))], test: !!a.test }]) + '\n');
+fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, routes: routes.length - journeys - boats, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, near: [...new Set([...number.keys()].map(i => Math.floor(lat[i]) + '_' + Math.floor(lon[i])))], test: !!a.test }]) + '\n');
 log(Math.round(km), 'km', verts, 'vertices', byLevel);

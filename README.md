@@ -68,7 +68,8 @@ De kaart biedt `window.Kaart` aan voor extra lagen, zoals `site/reizen.js`.
 ## Grenzen van deze POC
 
 - Afstand telt langs de routes zelf. Gaten tot 500 m worden overbrugd. Losse stukken en continenten hangen vast met een rechte sprong in vogelvlucht (stippellijn), die meetelt in de afstand en uit te zetten is.
-- Tijd is afstand gedeeld door snelheid: geen hoogtemeters of pauzes. Een overzet telt mee als fietsafstand.
+- Boten over zee staan in `pipeline/boten.json`: haven, vaartijd in uren, maatschappij, bron, de dag waarop de bron is nagekeken en of een fiets mee mag (`ja`) of dat je dat moet navragen (`vraag`). Een boot toevoegen is een regel toevoegen; `lijn` is de vaarweg als `[breedte, lengte]`. Vliegtuigen staan er niet in. Waar geen boot is gevonden, zoals over de Stille Oceaan, blijft de rechte sprong. De vaarwegen zijn eenmalig berekend met [searoute](https://github.com/genthalili/searoute-py) (Apache-2.0) en zijn een schets.
+- Tijd is afstand gedeeld door snelheid: geen hoogtemeters of pauzes. Een boot telt mee als vaartijd: een uur varen is een uur van je fietsdag, een dag op zee is een reisdag. Een overzet zonder bekende vaartijd rekent met 30 km per uur.
 - Eenrichtingsstukken worden in beide richtingen gebruikt.
 
 ## Roadmap
