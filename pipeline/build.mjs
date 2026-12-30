@@ -65,7 +65,7 @@ segments(false); // the signposted routes first: they must hang together without
 const TRACK = 7, SKETCH = 8, NEARBY = 1500, AWAY = 50000; let journeys = 0;
 if (a.reizen) {
   const cell = 0.02, key = (y, x) => Math.floor(y / cell) * 100000 + Math.floor(x / cell), grid = new Map(), put = i => { const k = key(lat[i], lon[i]); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-1) !== i) g.push(i); };
-  for (let i = 0; i < sa.length; i++) { put(sa[i]); put(sb[i]); }
+  for (const w of ways.values()) w.n.forEach(put); // the junction networks count here too
   const beside = (y, x) => { let b = [NEARBY, -1]; const w = Math.ceil(NEARBY / (cell * 111320 * Math.max(.05, Math.cos(y * rad)))); for (let dy = -1; dy <= 1; dy++) for (let dx = -w; dx <= w; dx++) for (const i of grid.get(key(y + dy * cell, x + dx * cell)) || []) { const d = hav(y, x, lat[i], lon[i]); if (d < b[0]) b = [d, i]; } return b; };
   const decode = s => { const o = []; let i = 0, y = 0, x = 0; const n = () => { let r = 0, b, k = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << k; k += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += n(); x += n(); o.push([y / 1e4, x / 1e4]); } return o; };
   for (const j of JSON.parse(fs.readFileSync(a.reizen)).reizen) {
@@ -88,18 +88,18 @@ if (a.reizen) {
 
 // 3c. boats that take passengers with a bicycle (pipeline/boten.json), so that only the seas without one get a straight jump.
 // A port hangs on the closest route in its own country; a boat without a route near its ports hangs together with the rest through join().
-const BOAT = 9, PORT = 10, HARBOUR = 130000, sea = new Set(); let boats = 0;
+const BOAT = 9, PORT = 10, HARBOUR = 130000, sea = new Set(), docks = new Set(); let boats = 0;
 if (!a['zonder-boten']) {
   const list = JSON.parse(fs.readFileSync(new URL('./boten.json', import.meta.url))), blocks = new Map(), ports = new Map(), own = c => world.filter(f => f.properties.name === c).flatMap(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map(q => q[0]));
   for (let i = 0; i < sa.length; i++) for (const n of [sa[i], sb[i]]) { const k = Math.floor(lat[n] * 10) + ',' + Math.floor(lon[n] * 10); let g = blocks.get(k); if (!g) blocks.set(k, g = []); if (g.at(-1) !== n) g.push(n); }
   const port = (p, name, country) => { let q = ports.get(name); if (q) return q; const rings = own(country); if (!rings.length) throw Error('unknown country ' + country); let b = [HARBOUR, -1];
     const near = []; for (const [k, g] of blocks) { const [y, x] = k.split(',').map(v => v / 10 + .05); if (Math.abs(y - p[0]) > 3) continue; const d = hav(...p, y, x); if (d < HARBOUR + 1e4) near.push([d, g]); }
     for (const [d, g] of near.sort((u, v) => u[0] - v[0])) { if (d - 1e4 > b[0]) break; for (const n of g) { const e = hav(...p, lat[n], lon[n]); if (e < b[0] && rings.some(r => inside(lon[n], lat[n], r))) b = [e, n]; } }
-    q = { i: lat.length, link: b[1], d: b[0] }; lat.push(p[0]); lon.push(p[1]); ports.set(name, q); return q; };
+    q = { i: lat.length, link: b[1], d: b[0] }; lat.push(p[0]); lon.push(p[1]); docks.add(q.i); ports.set(name, q); return q; };
   const ends = list.map(b => [port(b.lijn[0], b.van, b.landen[0]), port(b.lijn.at(-1), b.naar, b.landen[1])]);
   list.forEach((b, k) => { const [p, q] = ends[k];
     const set = setId([routes.length]); let o = p.i; b.lijn.forEach((c, n) => { if (!n) return; let i = q.i; if (n < b.lijn.length - 1) { i = lat.length; lat.push(c[0]); lon.push(c[1]); sea.add(i); } sa.push(o); sb.push(i); ss.push(set); sf.push(BOAT); o = i; });
-    routes.push(['', `Boot ${b.van} – ${b.naar}`, 8, b.bron, { uren: b.uren, fiets: b.fiets, door: b.door, nota: b.nota }]); boats++; });
+    routes.push(['', `Boot ${b.van} – ${b.naar}`, 8, b.bron, { van: [b.van, ...b.lijn[0]], naar: [b.naar, ...b.lijn.at(-1)], uren: b.uren, fiets: b.fiets, door: b.door, nota: b.nota }]); boats++; });
   for (const [name, p] of ports) if (p.link >= 0) { sa.push(p.i); sb.push(p.link); ss.push(setId([])); sf.push(PORT); log(name, Math.round(p.d / 1000), 'km from a route'); }
   log(boats, 'boats');
 }
@@ -135,7 +135,7 @@ const extra = bridge(BRIDGE, () => true);
 // shortest straight line to another piece until one is left. The page draws and names them apart from real routes.
 function join() {
 const links = [];
-  const pts = []; for (let i = 0; i < NN; i++) if (used(i) && !sea.has(i) && (i % 20 === 0 || h[i + 1] - h[i] !== 2)) pts.push(i);
+  const pts = []; for (let i = 0; i < NN; i++) if (used(i) && !sea.has(i) && (i % 20 === 0 || h[i + 1] - h[i] !== 2 || docks.has(i))) pts.push(i);
   const n = pts.length, X = new Float64Array(n * 3); pts.forEach((i, k) => { const a = lat[i] * rad, o = lon[i] * rad; X[3 * k] = Math.cos(a) * Math.cos(o); X[3 * k + 1] = Math.cos(a) * Math.sin(o); X[3 * k + 2] = Math.sin(a); });
   const LEAF = 16, tree = [], order = Int32Array.from({ length: n }, (_, k) => k);
   const make = (a, b) => { const lo = [2, 2, 2], hi = [-2, -2, -2]; for (let k = a; k < b; k++) for (let d = 0; d < 3; d++) { const v = X[3 * order[k] + d]; if (v < lo[d]) lo[d] = v; if (v > hi[d]) hi[d] = v; } const t = { a, b, lo, hi, c: -1 }; tree.push(t); if (b - a > LEAF) { const d = [0, 1, 2].sort((p, q) => hi[q] - lo[q] - hi[p] + lo[p])[0]; order.subarray(a, b).sort((p, q) => X[3 * p + d] - X[3 * q + d]); const m = (a + b) >> 1; t.l = make(a, m); t.r = make(m, b); } return t; };

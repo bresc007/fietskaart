@@ -21,4 +21,7 @@ assert.equal(E.reach(G, { e: 0, t: .4 }, 1).D[4], Infinity); // national routes 
   near(B.E[1].len, 2 * 75000); near(B.E[1].m, 200000); near(E.dist(B, Q, 2, 1), 20000 + 150000); near(E.sailed(B, Q, 2, 1), 150000); near(E.sailed(B, Q, 0, 1), 0);
   E.sail(B, e => e.f === 7 ? 2 : 0, 20, 5); near(B.E[1].len, 40000); assert.equal(E.reach(B, { e: 0, t: 0 }, 7).D[2], Infinity); // boats off
 }
+// a shared journey (kind 5) links the island, and only while the loose pieces may be joined
+const J = E.build([[4, 5, 70000, 8, 5, [2], pl([[50.2, 5.2], [51, 6]])]], G);
+near(E.reach(J, { e: 0, t: .4 }, 15).D[5], 91000); assert.equal(E.reach(J, { e: 0, t: .4 }, 7).D[5], Infinity); assert.equal(E.nearest(J, E.mx(5.6), E.my(50.6), .001, 15), null);
 console.log('engine ok');
