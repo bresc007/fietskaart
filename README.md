@@ -4,6 +4,8 @@ Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes 
 
 > **Status:** eerste versie, met echte routes uit OpenStreetMap.
 
+Dit is een open project van Dinsdag XYZ, Brecht Soenen. Feedback en ideeën zijn welkom, via de knop Feedback op de kaart of als [issue](https://github.com/bresc007/fietskaart/issues).
+
 ## Opbouwen
 
     npm install
@@ -16,7 +18,7 @@ Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes 
 
 Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 33 GB, of enkele landen met `--only netherlands,belgium`). `pipeline/fetch.mjs` haalt dezelfde routes via Overpass. Dat is handig voor een klein gebied (`--bbox`), niet voor commercieel gebruik of heel Europa.
 
-Zonder `--world` blijft het bij Europa. Zonder `--both` krijg je alleen de routes, met `--junctions` alleen de knooppuntnetwerken. `build.mjs` neemt standaard België, Nederland en Frankrijk (`--junctions Belgium,Netherlands,France`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
+Zonder `--world` blijft het bij Europa. Zonder `--both` krijg je alleen de routes, met `--junctions` alleen de knooppuntnetwerken. `build.mjs` neemt standaard België, Nederland, Frankrijk en Duitsland (`--junctions Belgium,Netherlands,France,Germany`) en schrijft ze naar `knoop-*.json`, die de kaart pas laadt als je in die streek bent. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
 
 ## Data per land, automatisch
 
@@ -33,16 +35,19 @@ De workflow publiceert de kaart zelf niet. GitHub zet geplande workflows uit als
 
 Alleen netwerken met `network=rcn` en `network:type=node_network` tellen als knooppunten. Een paar lokale netwerken, zoals dat van de stad Gent, staan als `lcn` in OpenStreetMap en ontbreken dus.
 
-## Teken je rit (proef in de Vlaamse Ardennen)
+## Teken je rit
 
-`site/teken.html` is een tweede tab: kies een vertrekpunt en een afstand, teken een hoogteprofiel en krijg de drie ritten over het knooppuntennetwerk die er het best op lijken.
+`site/teken.html` is een tweede tab: kies een vertrekpunt en een afstand, teken een hoogteprofiel en krijg de drie ritten over het knooppuntennetwerk die er het best op lijken. Het werkt overal in Europa waar OpenStreetMap een knooppuntennetwerk kent.
 
-    pip install numpy pillow
-    python3 pipeline/relief.py && node pipeline/plaatsen.mjs   # netwerk, hoogtes en reliëfkaart
+    pip install osmium numpy scipy pillow
+    python3 pipeline/fetch_planet.py --mode bike --junctions --out raw      # de netwerken
+    python3 pipeline/oneway.py --raw raw/planet-junctions.json.gz --key planet/pbf/2026/planet-261221.osm.pbf   # eenrichtingsstraten, zelfde wereldbestand
+    node pipeline/plaatsen.mjs
+    python3 pipeline/relief.py --raw raw/planet-junctions.json.gz --oneway raw/oneway.json --out site/teken   # kaartvakken met wegen, hoogtes en relief
     node test-match.cjs                                        # tekent bestaande ritten en zoekt ze terug
-    node shot-teken.cjs /tmp                                   # schermafdrukken, vraagt Playwright
+    node shot-teken.cjs /tmp                                   # schermafdrukken, vraagt Playwright en site/land.json
 
-De zoekmethode staat in `site/match.js`. Een ander gebied kan met `--bbox zuid,west,noord,oost`; de hoogtes komen uit [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). De bestanden `site/teken-wegen.json` en `site/teken-punten.json` bevatten OpenStreetMap-data en vallen onder de ODbL.
+De pagina laadt alleen de kaartvakken rond het vertrekpunt. De zoekmethode staat in `site/match.js`. De hoogtes komen uit [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). De bestanden in `site/teken/` bevatten OpenStreetMap-data en vallen onder de ODbL; alleen het vak voor de test staat in deze repository.
 
 Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en bruggen kloppen niet precies. De zoekmethode bekijkt niet elke mogelijke rit. Kasseien en verkeer tellen niet mee.
 
