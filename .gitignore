@@ -4,3 +4,5 @@ pbf/
 planet-work/
 # made by the pipeline
 site/*.json
+site/teken/*
+!site/teken/50.5_3.json

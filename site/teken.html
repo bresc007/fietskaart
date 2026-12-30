@@ -14,7 +14,9 @@ nav a{padding:12px 10px 9px;min-height:44px;color:var(--soft);text-decoration:no
 nav a[aria-current]{color:var(--ink);font-weight:800;border-color:var(--near)}
 #maps{position:relative;overflow:hidden}
 #map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
-#hint{position:absolute;top:10px;left:12px;max-width:calc(100% - 80px);margin:0;padding:7px 12px;background:var(--panel);border:1px solid var(--line);font-size:15px;pointer-events:none}
+#top{position:absolute;top:10px;left:12px;width:min(340px,calc(100% - 80px));background:var(--panel);border:1px solid var(--line)}
+#q{width:100%;height:44px;border:0;background:none;color:inherit;font:inherit;padding:0 12px}#hint{margin:0;padding:6px 12px;border-top:1px solid var(--line);font-size:15px}
+#hits{list-style:none;margin:0;padding:0;font-size:15px}#hits li{padding:0}#hits li:not(:has(button)){padding:10px 12px;color:var(--soft)}#hits button{width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:10px 12px;min-height:44px}#hits button:hover,#hits button:focus{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 #zoom{position:absolute;right:12px;top:10px;display:grid;background:var(--panel);border:1px solid var(--line)}#zoom button{width:44px;height:44px;border:0;background:none;font-size:22px}
 #foot{position:absolute;right:0;bottom:0;background:var(--panel);padding:2px 8px;font-size:13px;color:var(--soft)}#foot a{color:inherit}
 #panel{border-top:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:260px minmax(0,1fr) 300px;grid-template-areas:"set draw res";gap:0 24px;padding:12px 16px}
@@ -33,15 +35,15 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--near)}
 .act{display:flex;gap:8px}.act button{flex:1;border:1px solid var(--path);background:none;color:var(--path);font-weight:600;min-height:44px;padding:4px 8px;font-size:15px}
 [hidden]{display:none!important}
 @media(max-width:1000px){#panel{grid-template-columns:230px minmax(0,1fr);grid-template-areas:"draw draw" "set res";gap:10px 20px}#prof{height:150px}}
-@media(max-width:600px){#zoom{display:none}#hint{max-width:calc(100% - 24px)}nav{padding:0 6px}nav a{font-size:15px}
-#panel{grid-template-columns:minmax(0,1fr);grid-template-areas:"set" "draw" "res";gap:6px;padding:8px 12px;max-height:58vh;overflow-y:auto}#prof{height:130px}#foot{font-size:13px;white-space:nowrap;left:0;overflow-x:auto}#hint{padding:5px 10px}
+@media(max-width:600px){#zoom{display:none}#top{width:calc(100% - 24px)}#q{height:42px}nav{padding:0 6px}nav a{font-size:15px}
+#panel{grid-template-columns:minmax(0,1fr);grid-template-areas:"set" "draw" "res";gap:6px;padding:8px 12px;max-height:58vh;overflow-y:auto}#prof{height:130px}#foot{font-size:13px;white-space:nowrap;left:0;overflow-x:auto}#hint{padding:3px 12px}
 #set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}#set .big{align-items:center}#set .big strong{font-size:28px}#set .seg{order:-1;align-self:center}#set .dist{order:-2}#set .row{margin:4px 0 0}#set .rad{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:center}#set .rad .row{gap:8px}input[type=range]{height:32px}}
 </style></head><body>
 <nav aria-label="Kaarten"><a href="index.html">Hoe ver raak ik?</a><a href="#" aria-current="page">Teken je rit</a></nav>
 <div id="maps"><canvas id="map" aria-label="Reliëfkaart met het knooppuntennetwerk. Tik om je vertrekpunt te kiezen."></canvas>
-<p id="hint">Kaart laden…</p>
+<div id="top"><input id="q" type="search" placeholder="Zoek een vertrekplaats" aria-label="Zoek een vertrekplaats" autocomplete="off"><ul id="hits"></ul><p id="hint">Kaart laden…</p></div>
 <div id="zoom"><button id="zin" aria-label="Inzoomen">+</button><button id="zout" aria-label="Uitzoomen">−</button></div>
-<div id="foot">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://www.geonames.org">GeoNames</a>, hoogte: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a>, <a href="https://github.com/bresc007/fietskaart">Broncode</a></div></div>
+<div id="foot">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://www.geonames.org">GeoNames</a>, hoogte: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles</a><span id="stamp"></span>, <a href="https://github.com/bresc007/fietskaart">Broncode</a></div></div>
 <div id="panel">
 <section id="set" aria-label="Instellingen">
 <div class="dist"><label class="big" for="dist"><strong id="distO"></strong><span id="timeO"></span></label><input id="dist" type="range" min="10" max="80" step="1" value="40"></div>
