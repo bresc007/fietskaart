@@ -1,8 +1,8 @@
 // Turns the raw tiles into a routable network for the page.
 //   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500]
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import readline from 'node:readline'; import { createRequire } from 'node:module';
 import { MODES, args } from './config.mjs';
-const require = createRequire(import.meta.url), a = args(), mode = MODES[a.mode || 'bike'], inp = a.in || 'raw', out = a.out || 'site', BRIDGE = +(a.bridge || 500), TOL = 60;
+const require = createRequire(import.meta.url), a = args(), mode = MODES[a.mode || 'bike'], inp = a.in || 'raw', out = a.out || 'site', BRIDGE = +(a.bridge || 500), TOL = +(a.tol || 35);
 const R = 6371008.8, rad = Math.PI / 180;
 const hav = (la, lo, lb, lp) => { const x = Math.sin((lb - la) * rad / 2), y = Math.sin((lp - lo) * rad / 2); return 2 * R * Math.asin(Math.min(1, Math.sqrt(x * x + Math.cos(la * rad) * Math.cos(lb * rad) * y * y))); };
 const t0 = Date.now(), log = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', ...x);
@@ -11,9 +11,13 @@ const t0 = Date.now(), log = (...x) => console.log(((Date.now() - t0) / 1000).to
 const shards = Array.from({ length: 16 }, () => new Map()), lat = [], lon = [];
 const nid = (id, p) => { const m = shards[id % 16]; let i = m.get(id); if (i === undefined) { i = lat.length; m.set(id, i); lat.push(p.lat); lon.push(p.lon); } return i; };
 const rels = new Map(), ways = new Map(); let newest = '';
+async function* elements(file) { // the planet file has one element per line, too much for a single JSON.parse
+  const gz = fs.createReadStream(file).pipe(zlib.createGunzip()); let first = true; const stamp = j => { newest = [newest, j.osm3s?.timestamp_osm_base || ''].sort().pop(); };
+  if (!/planet/.test(path.basename(file))) { const j = JSON.parse(zlib.gunzipSync(fs.readFileSync(file))); stamp(j); yield* j.elements; return; }
+  for await (const l of readline.createInterface({ input: gz, crlfDelay: Infinity })) { if (first) { stamp(JSON.parse(l + ']}')); first = false; } else if (l[0] === '{') yield JSON.parse(l.endsWith(',') ? l.slice(0, -1) : l); }
+}
 for (const f of fs.readdirSync(inp).filter(f => f.endsWith('.json.gz'))) {
-  const j = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(inp, f)))); newest = [newest, j.osm3s?.timestamp_osm_base || ''].sort().pop();
-  for (const e of j.elements) {
+  for await (const e of elements(path.join(inp, f))) {
     if (e.type === 'relation') { if (!rels.has(e.id)) rels.set(e.id, { t: e.tags || {}, w: e.members.filter(m => m.type === 'way').map(m => m.ref) }); }
     else if (e.type === 'way' && !ways.has(e.id) && e.geometry) {
       const n = []; e.nodes.forEach((id, k) => { if (e.geometry[k]) n.push(nid(id, e.geometry[k])); });
@@ -96,20 +100,22 @@ write('net.json', rows); write('routes.json', routes);
 
 // 7. places on the network: closest edge within 4 km, with the distance along it
 const cell = new Map(), C = 0.05; edges.forEach((e, i) => { if (e.f) return; for (let k = 1; k < e.p.length; k++) { const y0 = lat[e.p[k - 1]], x0 = lon[e.p[k - 1]], y1 = lat[e.p[k]], x1 = lon[e.p[k]], n = Math.max(1, Math.ceil(Math.max(Math.abs(y1 - y0), Math.abs(x1 - x0)) / C)); let last; for (let t = 0; t <= n; t++) { const q = ck(Math.floor((y0 + (y1 - y0) * t / n) / C) + 1800, Math.floor((x0 + (x1 - x0) * t / n) / C) + 3600); if (q !== last) { last = q; let g = cell.get(q); if (!g) cell.set(q, g = []); g.push([i, k]); } } } });
+const DUTCH = { BE: 'Brussels=Brussel,Liège=Luik,Namur=Namen,Mons=Bergen,Tournai=Doornik,Mouscron=Moeskroen,Ostend=Oostende,Arlon=Aarlen', FR: 'Paris=Parijs,Lille=Rijsel,Dunkerque=Duinkerke,Strasbourg=Straatsburg,Marseille=Marseille,Nice=Nice', DE: 'Berlin=Berlijn,Köln=Keulen,Aachen=Aken,Trier=Trier,Munich=München,Nuremberg=Neurenberg,Hannover=Hannover', GB: 'London=Londen,Edinburgh=Edinburgh,Canterbury=Canterbury', IT: 'Milan=Milaan,Venice=Venetië,Florence=Florence,Naples=Napels,Turin=Turijn,Genoa=Genua', CH: 'Basel=Bazel,Genève=Genève,Geneva=Genève', AT: 'Vienna=Wenen', DK: 'Copenhagen=Kopenhagen', PL: 'Warsaw=Warschau,Kraków=Krakau', CZ: 'Prague=Praag', HU: 'Budapest=Boedapest', RO: 'Bucharest=Boekarest', RS: 'Belgrade=Belgrado', PT: 'Lisbon=Lissabon', GR: 'Athens=Athene', ES: 'Seville=Sevilla', NL: 'The Hague=Den Haag', LU: 'Luxembourg=Luxemburg', UA: 'Kiev=Kyiv,Kyiv=Kyiv' };
+const dutch = (n, c) => (DUTCH[c] || '').split(',').find(x => x.startsWith(n + '='))?.split('=')[1] || n;
 const cities = require('all-the-cities'), places = [];
 for (const c of cities) {
-  const [x, y] = c.loc.coordinates; if (c.population < 2000 || y < 34 || y > 71.5 || x < -25 || x > 45 || /PPLX/.test(c.featureCode)) continue;
-  const kx = 111320 * Math.cos(y * rad), ky = 111320; let b = [4000]; const wx = Math.ceil(4000 / (C * kx));
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -wx; dx <= wx; dx++) for (const [i, k] of cell.get(ck(Math.floor(y / C) + 1800 + dy, Math.floor(x / C) + 3600 + dx)) || []) { const p = edges[i].p, ax = (lon[p[k - 1]] - x) * kx, ay = (lat[p[k - 1]] - y) * ky, bx = (lon[p[k]] - x) * kx - ax, by = (lat[p[k]] - y) * ky - ay, L = bx * bx + by * by, t = L ? Math.max(0, Math.min(1, -(ax * bx + ay * by) / L)) : 0, d = Math.hypot(ax + t * bx, ay + t * by); if (d < b[0]) b = [d, i, k, t]; }
+  const [x, y] = c.loc.coordinates; if (c.population < 2000 || /PPLX/.test(c.featureCode)) continue;
+  const kx = 111320 * Math.cos(y * rad), ky = 111320; const far = c.population >= 1e5 ? 8000 : 4000, wy = Math.ceil(far / (C * ky)); let b = [far]; const wx = Math.ceil(far / (C * kx)); // the centre of a big city can lie further from a route
+  for (let dy = -wy; dy <= wy; dy++) for (let dx = -wx; dx <= wx; dx++) for (const [i, k] of cell.get(ck(Math.floor(y / C) + 1800 + dy, Math.floor(x / C) + 3600 + dx)) || []) { const p = edges[i].p, ax = (lon[p[k - 1]] - x) * kx, ay = (lat[p[k - 1]] - y) * ky, bx = (lon[p[k]] - x) * kx - ax, by = (lat[p[k]] - y) * ky - ay, L = bx * bx + by * by, t = L ? Math.max(0, Math.min(1, -(ax * bx + ay * by) / L)) : 0, d = Math.hypot(ax + t * bx, ay + t * by); if (d < b[0]) b = [d, i, k, t]; }
   if (b.length < 2) continue;
   const p = edges[b[1]].p; let tot = 0, at = 0; for (let k = 1; k < p.length; k++) { const s = hav(lat[p[k - 1]], lon[p[k - 1]], lat[p[k]], lon[p[k]]); if (k < b[2]) at += s; else if (k === b[2]) at += s * b[3]; tot += s; }
-  places.push([c.name, c.country, +y.toFixed(4), +x.toFixed(4), c.population, b[1], +(tot ? at / tot : 0).toFixed(4), Math.round(b[0])]);
+  const nm = dutch(c.name, c.country); places.push([nm, c.country, +y.toFixed(4), +x.toFixed(4), c.population, b[1], +(tot ? at / tot : 0).toFixed(4), Math.round(b[0]), ...(nm === c.name ? [] : [c.name])]);
 }
 places.sort((p, q) => q[4] - p[4]); write('places.json', places);
 
 // 8. country outlines
 const topo = require('topojson-client'), w = require('world-atlas/countries-50m.json'), world = topo.feature(w, w.objects.countries).features, land = [];
-for (const f of world) for (const poly of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) { const r = poly[0]; if (r.some(([x, y]) => x > -26 && x < 50 && y > 30 && y < 73)) land.push(r.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)])); }
+for (const f of world) for (const poly of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) { const r = poly[0]; if (r.some(([, y]) => y > -60)) { let part = []; r.forEach(([x, y], i) => { if (i && Math.abs(x - r[i - 1][0]) > 180 || Math.abs(x) > 179.99) { if (part.length > 1) land.push(part); part = []; } if (Math.abs(x) <= 179.99) part.push([+x.toFixed(2), +y.toFixed(2)]); }); if (part.length > 1) land.push(part); } } // cut at the date line
 write('land.json', land);
 fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, routes: routes.length, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, test: !!a.test }]) + '\n');
 log(Math.round(km), 'km', verts, 'vertices', byLevel);

@@ -1,3 +1,6 @@
 node_modules/
 raw/
 pbf/
+planet-work/
+# made by the pipeline
+site/*.json

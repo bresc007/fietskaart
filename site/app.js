@@ -3,11 +3,16 @@ const $ = i => document.getElementById(i), cv = $('map'), cx = cv.getContext('2d
 let G, routes, places, land, meta, start = null, R = null, trip = null, W = 0, H = 0, dpr = 1, view = { x: .518, y: .33, k: 9000 }, raf = 0, moving = 0, C = {}, placed = [], S = {};
 const store = { get() { try { return JSON.parse(localStorage.getItem('route-reach') || '{}'); } catch { return {}; } }, set() { try { localStorage.setItem('route-reach', JSON.stringify({ ...S, mode: meta.mode, at: start && start.ll, name: start && start.name })); } catch {} } };
 const time = m => { const min = Math.round(m / 1000 / S.speed * 60), h = Math.floor(min / 60); return h ? `${nf.format(h)} u ${String(min % 60).padStart(2, '0')}` : `${min} min`; };
-const km = m => m < 9950 ? nf.format(Math.round(m / 100) / 10) + ' km' : nf.format(Math.round(m / 1000)) + ' km', perDay = () => S.speed * S.hours * 1000, day = m => Math.max(1, Math.ceil(m / perDay() - 1e-9)), max = () => perDay() * S.days, mask = () => [1, 2, 4].reduce((a, n) => a | ($('n' + n).checked ? n : 0), 0);
+const km = m => m < 9950 ? nf.format(Math.round(m / 100) / 10) + ' km' : nf.format(Math.round(m / 1000)) + ' km', perDay = () => S.speed * S.hours * 1000, day = m => Math.max(1, Math.ceil(m / perDay() - 1e-9)), max = () => S.dist * 1000, days = () => Math.max(1, Math.ceil(max() / perDay() - 1e-9)), mask = () => [1, 2, 4].reduce((a, n) => a | ($('n' + n).checked ? n : 0), 0);
+// one slider for distance: fine steps for a day out, coarse ones for a long tour
+const STEPS = []; for (let d = 5; d <= 3000; d += d < 100 ? 5 : d < 300 ? 10 : d < 1000 ? 50 : 100) STEPS.push(d);
 const sx = x => (x - view.x) * view.k + W / 2, sy = y => (y - view.y) * view.k + H / 2, ux = x => (x - W / 2) / view.k + view.x, uy = y => (y - H / 2) / view.k + view.y;
 const rgb = v => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
-function colours() { for (const v of ['bg', 'land', 'net', 'ink', 'soft', 'near', 'far', 'path']) C[v] = rgb('--' + v); const n = s => s.match(/[\d.]+/g).slice(0, 3).map(Number), a = n(C.near), b = n(C.far); C.ramp = Array.from({ length: 21 }, (_, i) => { const t = S.days > 1 ? Math.min(1, i / (S.days - 1)) : 0; return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t))})`; }); }
+function colours() { for (const v of ['bg', 'land', 'net', 'ink', 'soft', 'near', 'far', 'path']) C[v] = rgb('--' + v); const n = s => s.match(/[\d.]+/g).slice(0, 3).map(Number), a = n(C.near), b = n(C.far); const nd = days(); C.ramp = Array.from({ length: nd }, (_, i) => { const t = nd > 1 ? i / (nd - 1) : 0; return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * t))})`; }); }
 const draw = () => { raf ||= requestAnimationFrame(paint); };
+// On a slow device a full map takes too long per frame, so while the map moves the last full picture is shifted and scaled.
+const snap = document.createElement('canvas'); let snapped = null, cost = 0, settle = 0;
+const move = () => { if (cost < 24 || !snapped) return draw(); clearTimeout(settle); settle = setTimeout(draw, 140); moving ||= requestAnimationFrame(() => { moving = 0; if (raf) return; const f = view.k / snapped.k; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = C.bg; cx.fillRect(0, 0, W, H); cx.drawImage(snap, sx(snapped.x) - W / 2 * f, sy(snapped.y) - H / 2 * f, W * f, H * f); }); };
 function line(e, t0, t1) { // part of an edge, skipping points closer than 1.5 px
   const back = t0 > t1, a = Math.min(t0, t1), b = Math.max(t0, t1), p = e.p; let q = a > 0 ? Engine.point(e, a) : p, X = sx(q[0]), Y = sy(q[1]); cx.moveTo(X, Y);
   for (let k = 1; k < e.c.length - 1; k++) if (e.c[k] > a && e.c[k] < b) { const x = sx(p[2 * k]), y = sy(p[2 * k + 1]); if (Math.abs(x - X) + Math.abs(y - Y) > 1.5) { cx.lineTo(x, y); X = x; Y = y; } }
@@ -15,15 +20,17 @@ function line(e, t0, t1) { // part of an edge, skipping points closer than 1.5 p
 }
 const seen = e => { const b = e.box; return sx(b[2]) > -5 && sx(b[0]) < W + 5 && sy(b[3]) > -5 && sy(b[1]) < H + 5; };
 function paint() {
-  raf = 0; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = C.bg; cx.fillRect(0, 0, W, H); if (!land) return; cx.lineJoin = cx.lineCap = 'round';
+  raf = 0; clearTimeout(settle); const t0 = performance.now(); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = C.bg; cx.fillRect(0, 0, W, H); if (!land) return; cx.lineJoin = cx.lineCap = 'round';
   cx.strokeStyle = C.land; cx.lineWidth = 1; cx.beginPath(); for (const r of land) for (let i = 0; i < r.length; i += 2) i ? cx.lineTo(sx(r[i]), sy(r[i + 1])) : cx.moveTo(sx(r[i]), sy(r[i + 1])); cx.stroke();
   if (!G) return; const z = Math.log2(view.k / 9000), lw = Math.max(1, Math.min(5, 1.7 + z * .45)), mk = mask();
   cx.strokeStyle = C.net; cx.lineWidth = lw * .55; cx.beginPath(); for (const e of G.E) if (e.f !== 2 && e.lv & mk && seen(e)) line(e, 0, 1); cx.stroke();
-  if (R) { const M = max(), P = perDay(), by = Array.from({ length: S.days }, () => []);
-    for (let i = 0; i < G.E.length; i++) { const e = G.E[i]; if (!seen(e)) continue; for (const [t0, t1, d0, d1] of Engine.pieces(G, R, i, M)) { let d = d0; while (d < d1 - 1e-6) { const n = Math.min(S.days - 1, Math.floor(d / P + 1e-9)), z = Math.min(d1, (n + 1) * P), f = v => t0 + (t1 - t0) * (v - d0) / (d1 - d0); by[n].push([e, f(d), f(z)]); if (z <= d) break; d = z; } } }
-    cx.lineWidth = lw * 1.25; for (let n = S.days - 1; n >= 0; n--) { cx.strokeStyle = C.ramp[n]; cx.beginPath(); for (const q of by[n]) line(...q); cx.stroke(); } }
+  if (R) { const M = max(), P = perDay(), by = Array.from({ length: days() }, () => []);
+    for (let i = 0; i < G.E.length; i++) { const e = G.E[i]; if (!seen(e)) continue; for (const [t0, t1, d0, d1] of Engine.pieces(G, R, i, M)) { let d = d0; while (d < d1 - 1e-6) { const n = Math.min(by.length - 1, Math.floor(d / P + 1e-9)), z = Math.min(d1, (n + 1) * P), f = v => t0 + (t1 - t0) * (v - d0) / (d1 - d0); by[n].push([e, f(d), f(z)]); if (z <= d) break; d = z; } } }
+    cx.lineWidth = lw * 1.25; for (let n = by.length - 1; n >= 0; n--) { cx.strokeStyle = C.ramp[n]; cx.beginPath(); for (const q of by[n]) line(...q); cx.stroke(); } }
   if (trip) { cx.strokeStyle = C.bg; cx.lineWidth = lw * 1.8 + 4; cx.beginPath(); for (const [i, a, b] of trip.path) line(G.E[i], a, b); cx.stroke(); cx.strokeStyle = C.path; cx.lineWidth = lw * 1.8; cx.stroke(); }
   labels(z, lw);
+  requestAnimationFrame(() => { cost = performance.now() - t0; }); // until the next frame, so drawing done on the graphics card counts too
+  if (snap.width !== cv.width || snap.height !== cv.height) { snap.width = cv.width; snap.height = cv.height; } const q = snap.getContext('2d'); q.drawImage(cv, 0, 0); snapped = { ...view };
 }
 function dot(x, y, r, fill, edge) { cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = fill; cx.fill(); cx.strokeStyle = edge; cx.lineWidth = 2; cx.stroke(); }
 function labels(z) {
@@ -32,14 +39,14 @@ function labels(z) {
   if (start) { const [x, y] = start.xy.map((v, i) => i ? sy(v) : sx(v)); put(start.name, x, y, 1, '', null, 1); dot(x, y, 7, C.near, C.bg); }
   if (trip) { for (const n of trip.nights) { const x = sx(n.xy[0]), y = sy(n.xy[1]); dot(x, y, 5, C.bg, C.path); if (z > -.5) put(n.name, x, y, 1, 'nacht ' + n.n); } const x = sx(trip.xy[0]), y = sy(trip.xy[1]); put(trip.name, x, y, 1, '', null, 1); dot(x, y, 7, C.path, C.bg); }
   const floor = 6e5 / 2 ** (z * 1.7), M = max(); let n = 0, lim = Math.min(90, W * H / 9000);
-  for (const pass of [1, 0]) for (const p of places) { if (n > lim) return; if (p.pop < (pass ? floor / 5 : floor)) break; const near = R && p.d <= M; if (!!pass !== !!near) continue; const x = sx(p.x), y = sy(p.y); if (x < -5 || x > W || y < 0 || y > H || (start && p.name === start.name && p.d < 5000)) continue; if (put(p.name, x, y, near && p.pop > floor, near && z > .8 ? `${km(p.d)}, ${time(p.d)}` : '', near ? C.ramp[Math.min(S.days, day(p.d)) - 1] : C.net)) { n++; placed.push([x, y, p]); } }
+  for (const pass of [1, 0]) for (const p of places) { if (n > lim) return; if (p.pop < (pass ? floor / 5 : floor)) break; const near = R && p.d <= M; if (!!pass !== !!near) continue; const x = sx(p.x), y = sy(p.y); if (x < -5 || x > W || y < 0 || y > H || (start && p.name === start.name && p.d < 5000)) continue; if (put(p.name, x, y, near && p.pop > floor, near && z > .8 ? `${km(p.d)}, ${time(p.d)}` : '', near ? C.ramp[Math.min(C.ramp.length, day(p.d)) - 1] : C.net)) { n++; placed.push([x, y, p]); } }
 }
 function calc() { for (const p of places) p.d = Infinity; if (start) { R = Engine.reach(G, start, mask()); for (const p of places) p.d = Engine.dist(G, R, p.e, p.t); } else R = null; if (trip) openTrip(trip.at, trip.given); summary(); draw(); }
 function summary() {
-  for (const k of ['days', 'hours', 'speed']) $(k).value = S[k]; $('daysO').textContent = S.days + (S.days === 1 ? ' dag' : ' dagen'); $('hoursO').textContent = S.hours + ' uur'; $('speedO').textContent = S.speed + ' km/u'; $('rampE').textContent = S.days > 1 ? 'dag ' + S.days : '';
+  for (const k of ['hours', 'speed']) $(k).value = S[k]; const nd = days(); $('dist').max = STEPS.length - 1; $('dist').value = STEPS.findIndex(d => d >= S.dist); $('dist').setAttribute('aria-valuetext', S.dist + ' km'); $('distO').textContent = nf.format(S.dist) + ' km'; $('timeO').textContent = `${time(max())} fietsen${nd > 1 ? `, ${nd} dagen` : ''}`; $('hoursO').textContent = S.hours + ' uur'; $('speedO').textContent = S.speed + ' km/u'; $('rampE').textContent = nd > 1 ? 'dag ' + nd : '';
   if (!R) return; const M = max(); let far = 0, tot = 0; const rs = new Set(), cs = new Set(); G.E.forEach((e, i) => { let q = 0; for (const [, , a, b] of Engine.pieces(G, R, i, M)) { q += b - a; far = Math.max(far, b); } if (q && e.f !== 2) { tot += q; if (q > 500) e.r.forEach(r => rs.add(r)); } }); for (const p of places) if (p.d <= M) cs.add(p.cc);
   $('name').textContent = start.name; const n = $('sum'); n.replaceChildren(); const add = (t, b) => { const e = document.createElement(b ? 'strong' : 'span'); e.textContent = t; n.append(e); };
-  add(`Tot ${km(far)} ver`, 1); add(` in ${S.days} ${S.days === 1 ? 'dag' : 'dagen'} van ${S.hours} uur. Je bereikt ${km(tot)} aan routes, op ${nf.format(rs.size)} ${rs.size === 1 ? 'route' : 'routes'}${cs.size > 1 ? ` in ${cs.size} landen` : ''}.`);
+  add(`${far < M - 1000 ? `Je raakt ${km(far)} ver, daar stoppen de routes. ` : ''}${km(tot)} binnen bereik, op ${nf.format(rs.size)} ${rs.size === 1 ? 'route' : 'routes'}${cs.size > 1 ? ` in ${cs.size} landen` : ''}.`);
   store.set();
 }
 const town = (xy, r = .0006) => { let b = null, s = Infinity; for (const p of places) { const d = Math.hypot(p.x - xy[0], p.y - xy[1]); if (d < r && d / Math.log(p.pop) < s) { s = d / Math.log(p.pop); b = p; } } return b; };
@@ -56,29 +63,35 @@ function openTrip(at, given) {
 }
 function tap(x, y) {
   let p = null, b = 18; for (const q of placed) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < b) { b = d; p = q[2]; } }
-  const at = p ? { e: p.e, t: p.t } : Engine.nearest(G, ux(x), uy(y), 40 / view.k, mask(), null); if (!at) return; start ? openTrip(at, p?.name) : setStart(at, p?.name);
+  const at = p ? { e: p.e, t: p.t } : Engine.nearest(G, ux(x), uy(y), 40 / view.k, mask(), null); if (!at) return; if (!start) return setStart(at, p?.name); openTrip(at, p?.name); show();
 }
-function zoom(f, x = W / 2, y = H / 2) { const a = ux(x), b = uy(y); view.k = Math.max(3000, Math.min(4e6, view.k * f)); view.x = a - (x - W / 2) / view.k; view.y = b - (y - H / 2) / view.k; draw(); }
+function show() { // on a phone the panels can cover the trip: zoom out until it fits between them
+  if (!trip || W > 720) return; const b = [1, 1, 0, 0], see = ([x, y]) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); };
+  see(start.xy); see(trip.xy); for (const [i, t0, t1] of trip.path) for (const t of [t0, (t0 + t1) / 2, t1]) see(Engine.point(G.E[i], t));
+  const top = $('side').getBoundingClientRect().bottom + 24, low = $('trip').getBoundingClientRect().top - 24; if (low - top < 60 || (sy(b[1]) >= top && sy(b[3]) <= low && sx(b[0]) >= 20 && sx(b[2]) <= W - 60)) return;
+  view.k = Math.min(view.k, (low - top) / (b[3] - b[1] || 1e-9), (W - 90) / (b[2] - b[0] || 1e-9)); view.x = (b[0] + b[2]) / 2; view.y = (b[1] + b[3]) / 2 + (H / 2 - (top + low) / 2) / view.k; draw();
+}
+function zoom(f, x = W / 2, y = H / 2) { const a = ux(x), b = uy(y); view.k = Math.max(Math.min(W, H) * .8, Math.min(4e6, view.k * f)); view.x = a - (x - W / 2) / view.k; view.y = b - (y - H / 2) / view.k; move(); }
 const pts = new Map(); let from = null, spread = 0;
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); from = pts.size === 1 ? [e.clientX, e.clientY] : null; spread = 0; });
-cv.addEventListener('pointermove', e => { const o = pts.get(e.pointerId); if (!o) return; const n = [e.clientX, e.clientY]; if (from && Math.hypot(n[0] - from[0], n[1] - from[1]) < 6) return; from = null; pts.set(e.pointerId, n); if (pts.size === 1) { view.x -= (n[0] - o[0]) / view.k; view.y -= (n[1] - o[1]) / view.k; draw(); } else { const [a, b] = [...pts.values()], s = Math.hypot(a[0] - b[0], a[1] - b[1]); if (spread) zoom(s / spread, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); spread = s; } });
+cv.addEventListener('pointermove', e => { const o = pts.get(e.pointerId); if (!o) return; const n = [e.clientX, e.clientY]; if (from && Math.hypot(n[0] - from[0], n[1] - from[1]) < 6) return; from = null; pts.set(e.pointerId, n); if (pts.size === 1) { view.x -= (n[0] - o[0]) / view.k; view.y -= (n[1] - o[1]) / view.k; move(); } else { const [a, b] = [...pts.values()], s = Math.hypot(a[0] - b[0], a[1] - b[1]); if (spread) zoom(s / spread, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); spread = s; } });
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, e => { if (t === 'pointerup' && from && G && pts.size === 1) tap(e.clientX, e.clientY); pts.delete(e.pointerId); from = null; spread = 0; });
 cv.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0016)), e.clientX, e.clientY); }, { passive: false });
 $('zin').onclick = () => zoom(1.6); $('zout').onclick = () => zoom(1 / 1.6); $('shut').onclick = () => { trip = null; $('trip').hidden = true; draw(); }; $('go').onclick = () => trip && setStart(trip.at, trip.given);
-for (const k of ['days', 'hours', 'speed']) $(k).addEventListener('input', () => { S[k] = +$(k).value; colours(); if (trip) openTrip(trip.at, trip.given); summary(); draw(); }); for (const n of [1, 2, 4]) $('n' + n).addEventListener('change', () => G && calc());
+for (const k of ['dist', 'hours', 'speed']) $(k).addEventListener('input', () => { S[k] = k === 'dist' ? STEPS[+$(k).value] : +$(k).value; colours(); if (trip) openTrip(trip.at, trip.given); summary(); draw(); }); $('dist').addEventListener('change', () => start && !trip && fly()); // once the slider is let go, show the whole reach
+for (const n of [1, 2, 4]) $('n' + n).addEventListener('change', () => G && calc());
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-$('q').addEventListener('input', () => { const q = plain($('q').value.trim()), u = $('hits'); u.replaceChildren(); if (q.length < 2 || !places) return; for (const p of places.filter(p => plain(p.name).startsWith(q)).slice(0, 6)) { const l = document.createElement('li'), b = document.createElement('button'); b.textContent = `${p.name}, ${lands.of(p.cc)}`; b.onclick = () => { u.replaceChildren(); $('q').value = ''; setStart({ e: p.e, t: p.t }, p.name); fly(); }; l.append(b); u.append(l); } });
+$('q').addEventListener('input', () => { const q = plain($('q').value.trim()), u = $('hits'); u.replaceChildren(); if (q.length < 2 || !places) return; for (const p of places.filter(p => plain(p.name).startsWith(q) || p.alt && plain(p.alt).startsWith(q)).slice(0, 6)) { const l = document.createElement('li'), b = document.createElement('button'); b.textContent = `${p.name}, ${lands.of(p.cc)}`; b.onclick = () => { u.replaceChildren(); $('q').value = ''; setStart({ e: p.e, t: p.t }, p.name); fly(); }; l.append(b); u.append(l); } });
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('hits').querySelector('button')?.click(); if (e.key === 'Escape') $('hits').replaceChildren(); });
-function fly() { view.x = start.xy[0]; view.y = start.xy[1]; view.k = Math.min(W, H) / Math.max(.004, Math.min(.12, max() * 1.7 / 4.0075e7 / Math.cos(start.ll[0] * Math.PI / 180))); if (W < 721) view.y -= H * .12 / view.k; draw(); }
+function fly() { view.x = start.xy[0]; view.y = start.xy[1]; view.k = Math.min(W, H) / Math.max(.0006, Math.min(.12, max() * 1.7 / 4.0075e7 / Math.cos(start.ll[0] * Math.PI / 180))); if (W < 721) view.y -= H * .12 / view.k; draw(); }
 function size() { W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; draw(); }
 const sized = new ResizeObserver(size); sized.observe(document.documentElement); const theme = () => { colours(); draw(); }; new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
-if (innerWidth > 720) $('opts').open = true;
 let got = 0; async function load(f) { const r = await fetch(f); if (!r.ok) throw Error(f); const d = r.body.getReader(), o = []; for (;;) { const { done, value } = await d.read(); if (done) break; o.push(value); got += value.length; $('sum').textContent = `Routes laden, ${(got / 1e6).toFixed(1)} MB`; } return JSON.parse(await new Blob(o).text()); }
 (async () => {
   try {
-    [meta] = await load('meta.json'); const old = store.get(), keep = old.mode === meta.mode; S = { speed: keep && old.speed || meta.speed, hours: keep && old.hours || meta.hours, days: keep && old.days || meta.days }; colours(); size();
+    [meta] = await load('meta.json'); const old = store.get(), keep = old.mode === meta.mode; S = { speed: keep && old.speed || meta.speed, hours: keep && old.hours || meta.hours, dist: keep && old.dist || STEPS.find(d => d >= meta.speed * meta.hours * meta.days) }; colours(); size();
     land = (await load('land.json')).map(r => r.flatMap(([x, y]) => [Engine.mx(x), Engine.my(y)])); draw();
-    const [n, r, p] = await Promise.all([load('net.json'), load('routes.json'), load('places.json')]); routes = r; G = Engine.build(n); places = p.map(q => ({ name: q[0], cc: q[1], y: Engine.my(q[2]), x: Engine.mx(q[3]), pop: q[4], e: q[5], t: q[6], d: Infinity }));
+    const [n, r, p] = await Promise.all([load('net.json'), load('routes.json'), load('places.json')]); routes = r; G = Engine.build(n); places = p.map(q => ({ name: q[0], cc: q[1], y: Engine.my(q[2]), x: Engine.mx(q[3]), pop: q[4], e: q[5], t: q[6], d: Infinity, alt: q[8] }));
     if (!meta.byLevel[4]) $('n4l').hidden = true; $('stamp').textContent = meta.test ? ' TESTDATA, geen echte routes' : meta.osm ? ', stand ' + new Date(meta.osm).toLocaleDateString('nl-BE') : '';
     const at = keep && old.at && Engine.nearest(G, Engine.mx(old.at[1]), Engine.my(old.at[0]), .0002, 7), u = places.find(p => p.name === 'Utrecht') || places[0]; at ? setStart(at, old.name) : setStart({ e: u.e, t: u.t }, u.name); fly();
   } catch (err) { console.error(err); $('sum').textContent = 'De routes konden niet geladen worden. Herlaad de pagina om het opnieuw te proberen.'; }

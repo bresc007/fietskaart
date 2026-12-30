@@ -1,19 +1,22 @@
 # Fietskaart
 
-Kies een punt op een bewegwijzerde fietsroute in Europa (EuroVelo, LF, nationale routes) en zie hoe ver je raakt, in hoeveel tijd en waar je overnacht.
+Kies een punt op een bewegwijzerde fietsroute (EuroVelo, LF en nationale routes wereldwijd) en zie hoe ver je raakt, in hoeveel tijd en waar je overnacht.
 
-> **Status:** eerste versie. De kaart is tot nu toe alleen getest met een verzonnen netwerk, nog niet met echte routes.
+> **Status:** eerste versie, met echte routes uit OpenStreetMap.
 
 ## Opbouwen
 
     npm install
     pip install osmium
-    python3 pipeline/fetch_geofabrik.py --mode bike --out raw     # ongeveer 33 GB aan downloads, land per land
+    python3 pipeline/fetch_planet.py --mode bike --world --out raw   # alle routes in één keer, streamt ongeveer 95 GB
     node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site
     node test.cjs
 
-`pipeline/fetch.mjs` haalt dezelfde routes via Overpass. Dat is handig voor een klein gebied (`--bbox`), niet voor commercieel gebruik of heel Europa.
-`--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
+`fetch_planet.py` leest het wekelijkse wereldbestand van OpenStreetMap in stukken van de officiële kopie op AWS. Het bewaart alleen de routes, dus je hebt weinig schijfruimte nodig, en je kunt het onderbreken en hervatten (`planet-work/`).
+
+Twee alternatieven: `pipeline/fetch_geofabrik.py` werkt land per land (ongeveer 33 GB, of enkele landen met `--only netherlands,belgium`). `pipeline/fetch.mjs` haalt dezelfde routes via Overpass. Dat is handig voor een klein gebied (`--bbox`), niet voor commercieel gebruik of heel Europa.
+
+Zonder `--world` blijft het bij Europa. `--junctions` haalt de knooppuntnetwerken op, voor de volgende stap. `--regional` neemt ook regionale routes mee. `--mode hike` doet hetzelfde voor GR-routes en andere wandelroutes (nog niet uitgeprobeerd).
 
 ## Bestanden
 
@@ -24,7 +27,7 @@ Kies een punt op een bewegwijzerde fietsroute in Europa (EuroVelo, LF, nationale
 ## Grenzen van deze POC
 
 - Afstand telt alleen langs de routes zelf. Gaten tot 500 m worden overbrugd, grotere gaten breken een route.
-- Tijd is afstand gedeeld door snelheid: geen hoogtemeters, pauzes of vaartijden.
+- Tijd is afstand gedeeld door snelheid: geen hoogtemeters of pauzes. Een overzet telt mee als fietsafstand.
 - Eenrichtingsstukken worden in beide richtingen gebruikt.
 
 ## Roadmap

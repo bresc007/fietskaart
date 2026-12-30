@@ -24,7 +24,7 @@ def extract(pbf, mode, regional):
         t = dict(r.tags)
         if t.get('type') != 'route' or t.get('state') == 'proposed':
             continue
-        if not (t.get('network') in nets or ref.search(t.get('ref', '')) or
+        if not (t.get('network') in nets or (t.get('network') == reg and ref.search(t.get('ref', ''))) or
                 (regional and t.get('network') == reg and t.get('network:type') != 'node_network')):
             continue
         m = [x.ref for x in r.members if x.type == 'w']
