@@ -4,7 +4,7 @@ name: Fietsdata per land
 
 on:
   schedule:
-    - cron: '17 3 * * 1,4' # Monday and Thursday; stops at once when OpenStreetMap has no new weekly file
+    - cron: '17 3 * * *' # every day; stops at once when OpenStreetMap has no new weekly file
   workflow_dispatch:
   push:
     branches: [main]

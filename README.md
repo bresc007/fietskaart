@@ -22,7 +22,7 @@ Zonder `--world` blijft het bij Europa. Zonder `--both` krijg je alleen de route
 
 ## Data per land, automatisch
 
-De workflow [Fietsdata per land](.github/workflows/fietsdata.yml) kijkt elke maandag en donderdag of OpenStreetMap een nieuw wereldbestand heeft. Zo ja, dan haalt hij de routes en knooppunten van alle landen op en zet hij ze als [release](https://github.com/bresc007/fietskaart/releases) klaar:
+De workflow [Fietsdata per land](.github/workflows/fietsdata.yml) kijkt elke dag of OpenStreetMap een nieuw wereldbestand heeft. Zo ja, dan haalt hij de routes en knooppunten van alle landen op en zet hij ze als [release](https://github.com/bresc007/fietskaart/releases) klaar:
 
 - `BE-routes.json.gz` en `BE-knooppunten.json.gz`: de data van één land, ook door `build.mjs` te lezen als `planet.json.gz` en `planet-junctions.json.gz`
 - `overzicht.md` en `overzicht.json`: wat elk land heeft, eerst Europa, dan de buurlanden, dan verder weg
@@ -31,7 +31,7 @@ De workflow [Fietsdata per land](.github/workflows/fietsdata.yml) kijkt elke maa
 
 Verliest een land meer dan 10% van zijn kilometers of knooppunten, dan wordt het een pre-release en komt er een issue. De vorige goede data blijft dan de nieuwste release. Zelf draaien: `node pipeline/landen.mjs --in raw --out landen --previous overzicht.json`.
 
-De workflow publiceert de kaart zelf niet. GitHub zet geplande workflows uit als er 60 dagen niets in de repo verandert. Een klik op "Enable workflow" zet hem weer aan.
+De workflow publiceert de kaart zelf niet; dat gebeurt wekelijks, na een controle. GitHub zet geplande workflows uit als er 60 dagen niets in de repo verandert. Een klik op "Enable workflow" zet hem weer aan.
 
 Alleen netwerken met `network=rcn` en `network:type=node_network` tellen als knooppunten. Een paar lokale netwerken, zoals dat van de stad Gent, staan als `lcn` in OpenStreetMap en ontbreken dus.
 
