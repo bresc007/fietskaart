@@ -12,7 +12,7 @@ druk = lambda g: sum(g['cls'].get(c, 0) for c in ('secondary', 'primary', 'trunk
 def goed(g):
     """Short links only have to be quiet; a longer one must also be beautiful and known to cyclists."""
     d, km = g['delen'], g['km']
-    if d['rust'] < .55 or druk(g) > .35: return False
+    if d['rust'] < .55 or druk(g) > .35 or g['cls'].get('ferry', 0) > 15000: return False
     if km <= 3: return g['score'] >= 52
     return g['score'] >= 60 and d['uitzicht'] >= .35 and d['fietsers'] >= .15 and (km <= 10 or d['omweg'] >= .15)
 
@@ -21,10 +21,12 @@ def waarom(g):
     k = g['cls']; tot = sum(k.values()) or 1; pad = sum(k.get(c, 0) for c in ('cycleway', 'path', 'track', 'footway', 'pedestrian')) / tot; busy = druk(g); z = []
     z.append('Grotendeels over paden zonder autoverkeer' if pad >= .6 else 'Over rustige wegen' if busy < .1 else f'Vooral over rustige wegen, met {max(5, round(20 * busy) * 5)}% iets drukkere weg')
     zicht = [w for v, w in ((g['water'], 'langs water'), (g['nat'], 'door bos en natuur'), (g['prot'] if g['nat'] < .3 else 0, 'door een park of beschermd gebied'), (g['relief'], 'met zicht op heuvels of bergen'), (g['vine'] if g['nat'] < .3 else 0, 'tussen velden')) if v >= .3]
+    if k.get('ferry', 0) > .6 * tot: z, zicht = ['Vooral een overtocht met een veerboot'], []
     if zicht: z[0] += ', ' + ' en '.join(zicht[:2])
     if g['route'] >= .15: z.append(f"{round(20 * g['route']) * 5}% ligt op een bewegwijzerde fietsroute")
     if g['ridden'] >= .15: z.append('Wereldfietsers op deze kaart reden hier ook')
     if g['gps'] and g['gps'][0] >= .15: z.append(f"Openbare gps-sporen met fietssnelheid op {min(100, round(20 * g['gps'][0]) * 5)}%")
+    if k.get('ferry'): z.append(f"Met een veerboot over {max(.1, round(k['ferry'] / 1000, 1)):.1f} km".replace('.', ',') + ': kijk na of ze vaart en of je fiets mee mag')
     if g['up'] >= 150: z.append(f"{round(g['up'], -1)} hoogtemeters")
     return '. '.join(z) + '.'
 

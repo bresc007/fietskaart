@@ -10,7 +10,7 @@ Snelwegen en autowegen doen niet mee, tenzij er een bewegwijzerde fietsroute ove
 |---|---|---|
 | Rust | 30 | soort weg, snelheidslimiet, fietspad of autovrij pad |
 | Uitzicht | 25 | water, bos en natuur, beschermd gebied, hoogteverschil rondom, uitkijkpunten; aftrek voor bebouwing, industrie en een snelweg vlakbij |
-| Door fietsers gebruikt | 20 | nationale, regionale en lokale fietsroutes, fietsreizen op deze kaart, openbare gps-sporen met fietssnelheid |
+| Door fietsers gebruikt | 20 | nationale, regionale en lokale fietsroutes, fietspaden, fietsreizen op deze kaart, openbare gps-sporen met fietssnelheid |
 | Wegdek | 10 | verhard, grind, onverhard |
 | Weinig omweg | 10 | lengte tegenover de rechte lijn |
 | Klimmen | 5 | steilste stuk en hoogtemeters per kilometer |
