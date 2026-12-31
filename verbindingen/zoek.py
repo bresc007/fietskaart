@@ -32,7 +32,7 @@ COLS={'segment':['subtype','class','connectors','sources','road_surface','access
 KEEP={'infra':('class',['viewpoint','pier']),'land':('class',['forest','wood','beach','cliff','peak','ridge','saddle','heath','wetland','grassland','bare_rock','scree','scrub','sand','volcano','glacier']),'water':('class',['river','canal','lake','water','reservoir','oxbow','lagoon','bay','ocean','sea','waterfall','fjord','strait']),'land_use':('subtype',['residential','developed','resource_extraction','landfill','protected','park','horticulture','agriculture','transportation','military'])}
 @functools.lru_cache(400)
 def meta(p): return pq.read_metadata(fsys().open_input_file(p))
-def one(k,g,box):
+def one(k,g,box,veer=0):
     p,n=IDX[k][g][:2]
     for t in range(4):
         try: T=pq.ParquetFile(fsys().open_input_file(p),metadata=meta(p),pre_buffer=True).read_row_group(n,columns=COLS[k]); break
@@ -41,12 +41,14 @@ def one(k,g,box):
             time.sleep(2*t+1)
     b=T['bbox'].combine_chunks(); x0,y0,x1,y1=[np.asarray(b.field(q)) for q in('xmin','ymin','xmax','ymax')]
     m=(x1>box[0])&(x0<box[2])&(y1>box[1])&(y0<box[3])
-    if k=='segment': m&=np.array(T['subtype'].to_pylist(),object)=='road'
+    if k=='segment':
+        u=np.array(T['subtype'].to_pylist(),object); m&=(u=='road')|((u=='water')&bool(veer))
+        if veer: i=T.schema.get_field_index('class'); T=T.set_column(i,'class',pa.array(np.where(u=='water','ferry',np.array(T['class'].to_pylist(),object)).tolist(),pa.string()))
     else: c,v=KEEP[k]; m&=np.asarray(pc.is_in(T[c],pa.array(v)).combine_chunks())
     return T.filter(pa.array(m)).drop(['bbox'])
-def read(k,box):
+def read(k,box,veer=0):
     b=BB[k]; hit=np.flatnonzero((b[:,2]>box[0])&(b[:,0]<box[2])&(b[:,3]>box[1])&(b[:,1]<box[3]))
-    with ThreadPoolExecutor(3) as ex: L=list(ex.map(lambda g:one(k,g,box),hit))
+    with ThreadPoolExecutor(3) as ex: L=list(ex.map(lambda g:one(k,g,box,veer),hit))
     return pa.concat_tables(L)
 from PIL import Image
 Z=11
@@ -85,11 +87,11 @@ def bike(rules,at):
 def pick(L,at,key):
     for r in L or []:
         if not r['between'] or r['between'][0]<=at<=r['between'][1]: return key(r)
-QUIET={'cycleway':1,'living_street':.95,'track':1,'path':1,'unclassified':.9,'residential':.8,'pedestrian':.8,'footway':.8,'service':.75,'tertiary':.65,'unknown':.5,'secondary':.3,'primary':0,'trunk':0}
-BASE={'cycleway':1,'living_street':1.1,'track':1.3,'path':1.9,'unclassified':1,'residential':1.25,'pedestrian':1.7,'footway':2.2,'service':1.7,'tertiary':1.2,'unknown':2.5,'secondary':2,'primary':4,'trunk':9}
+QUIET={'cycleway':1,'living_street':.95,'track':1,'path':1,'unclassified':.9,'residential':.8,'pedestrian':.8,'footway':.8,'service':.75,'tertiary':.65,'unknown':.5,'secondary':.3,'primary':0,'trunk':0,'ferry':1}
+BASE={'cycleway':1,'living_street':1.1,'track':1.3,'path':1.9,'unclassified':1,'residential':1.25,'pedestrian':1.7,'footway':2.2,'service':1.7,'tertiary':1.2,'unknown':2.5,'secondary':2,'primary':4,'trunk':9,'ferry':2.5}
 SURF={'paved':1,'paving_stones':.85,'metal':.9,'gravel':.65,'unpaved':.5,'dirt':.3}
-def graph(box,tracks):
-    ex=ThreadPoolExecutor(6); F={k:ex.submit(read,k,box) for k in('segment','water','land','land_use','infra')}; F['dem']=ex.submit(dem,box); T=F['segment'].result(); T=T.filter(pc.is_in(T['class'],pa.array(list(BASE)+['motorway'])))
+def graph(box,tracks,veer=0,groot=0):
+    ex=ThreadPoolExecutor(6); F={k:ex.submit(read,k,box,veer) for k in('segment','water','land','land_use','infra')}; F['dem']=ex.submit(dem,box); T=F['segment'].result(); T=T.filter(pc.is_in(T['class'],pa.array([c for c in BASE if not(groot and c in('service','footway','pedestrian','unknown','residential'))]+['motorway'])))
     if not len(T): return None
     con=T['connectors'].combine_chunks(); off=np.asarray(con.offsets); off=off-off[0]; el=con.flatten(); ids=el.field('connector_id').dictionary_encode(); node=np.asarray(ids.indices); at=np.asarray(el.field('at')).astype(float)
     G=shapely.from_wkb(T['geometry'].to_numpy(zero_copy_only=False)); xy,gi=shapely.get_coordinates(G,return_index=True); d=np.zeros(len(xy)); s=gi[1:]==gi[:-1]; d[1:][s]=hav(xy[:-1,1],xy[:-1,0],xy[1:,1],xy[1:,0])[s]
@@ -121,11 +123,11 @@ def graph(box,tracks):
     ok=np.isfinite(cost)&(u!=v); keep=np.flatnonzero(ok); P=(nx[u]+nx[v])/2
     # the middle of each piece, along the road
     t=mid*L[sg]+base[sg]; P=xy[np.clip(np.searchsorted(glob,t),0,len(xy)-1)]
-    kx=np.cos(np.radians((box[1]+box[3])/2)); pt=shapely.points(P[keep]*[kx,1]); de=1/111320
+    kx=np.cos(np.radians((box[1]+box[3])/2)); pt=shapely.points(P[keep]*[kx,1]); de=1/111320; tree=STRtree(pt); wide=.03
     def near(geoms,dist):
         o=np.zeros(m,bool)
         if len(geoms): 
-            gg=shapely.transform(geoms,lambda c:c*[kx,1]); o[keep[np.unique(STRtree(gg).query(pt,predicate='dwithin',distance=dist*de)[0])]]=True
+            gg=shapely.transform(shapely.clip_by_rect(geoms,box[0]-wide,box[1]-wide,box[2]+wide,box[3]+wide),lambda c:c*[kx,1]); gg=gg[~shapely.is_empty(gg)]; o[keep[np.unique(tree.query(gg,predicate='dwithin',distance=dist*de)[1])]]=True # the polygons ask the points: they are prepared once, which is far faster for a large forest
         return o
     def layer(name,sel=None):
         t=F[name].result(); return t,(shapely.from_wkb(t['geometry'].to_numpy(zero_copy_only=False)) if len(t) else np.array([],object))
@@ -139,7 +141,7 @@ def graph(box,tracks):
     ridden=near(np.array(tracks,object),70) if len(tracks) else np.zeros(m,bool)
     cost=cost*(1.4-.7*b)*np.where(ridden,.78,1)
     iy,jx=ix(nx[:,0],nx[:,1]); 
-    return dict(u=u,v=v,ln=ln,cost=cost,ok=ok,nx=nx,sg=sg,a0=at[k],a1=at[k+1],xy=xy,start=start,cum=cum,L=L,cls=cls,quiet=quiet,surf=surf,lvl=lvl,prim=prim,beauty=b,ridden=ridden,built=built,ind=ind,water=water,nat=nat,prot=prot,relief=relief,special=special,vine=vine,kx=kx,M=M,ix=ix)
+    return dict(u=u,v=v,ln=ln,cost=cost,ok=ok,nx=nx,sg=sg,a0=at[k],a1=at[k+1],xy=xy,start=start,cum=cum,L=L,cls=cls,quiet=quiet,surf=surf,lvl=lvl,prim=prim,des=des,cyc=np.array([cls[q]=='cycleway' for q in sg]),beauty=b,ridden=ridden,built=built,ind=ind,water=water,nat=nat,prot=prot,relief=relief,special=special,vine=vine,kx=kx,M=M,ix=ix)
 def ends(g,lines,dist=90): # road nodes beside these network lines
     if not len(lines): return np.array([],int)
     gg=shapely.transform(np.array(lines,object),lambda c:c*[g['kx'],1]); deg=np.zeros(len(g['nx']),bool); deg[g['u'][g['ok']]]=deg[g['v'][g['ok']]]=True; c=np.flatnonzero(deg); return c[np.unique(STRtree(gg).query(shapely.points(g['nx'][c]*[g['kx'],1]),predicate='dwithin',distance=dist/111320)[0])]
@@ -161,32 +163,34 @@ def measure(g,ed,line,straight):
     for e in ed: run=run+g['ln'][e] if g['prim'][e] else 0; mx=max(mx,run)
     cl=C.Counter()
     for e in ed: cl[g['cls'][g['sg'][e]]]+=g['ln'][e]
-    return dict(km=round(km/1000,2),straight=round(straight/1000,2),quiet=av(g['quiet']),beauty=av(g['beauty']),surf=av(g['surf']),route=av((g['lvl']>0)*1.),ridden=av(g['ridden']*1.),prim=av(g['prim']*1.),primrun=round(mx),water=av(g['water']*1.),nat=av(g['nat']*1.),prot=av(g['prot']*1.),relief=av(g['relief']),special=av(g['special']*1.),vine=av(g['vine']*1.),built=av(g['built']*1.),ind=av(g['ind']*1.),up=round(up),steep=round(float(st),3),cls={k:round(v) for k,v in cl.items()})
+    return dict(des=av((g['des']&~g['cyc'])*1.),km=round(km/1000,2),straight=round(straight/1000,2),quiet=av(g['quiet']),beauty=av(g['beauty']),surf=av(g['surf']),route=av((g['lvl']>0)*1.),ridden=av(g['ridden']*1.),prim=av(g['prim']*1.),primrun=round(mx),water=av(g['water']*1.),nat=av(g['nat']*1.),prot=av(g['prot']*1.),relief=av(g['relief']),special=av(g['special']*1.),vine=av(g['vine']*1.),built=av(g['built']*1.),ind=av(g['ind']*1.),up=round(up),steep=round(float(st),3),cls={k:round(v) for k,v in cl.items()})
 def do(job):
     global NET
     t0=time.time(); NET=NET or Net(); pa.default_memory_pool().release_unused()
     try:
-        (la,lo),(lb,lp)=job['a'],job['b']; s=job['m']; pad=max(3000,min(15000,.45*s))/111320; co=max(.1,math.cos(math.radians((la+lb)/2))); box=(min(lo,lp)-pad/co,min(la,lb)-pad,max(lo,lp)+pad/co,max(la,lb)+pad)
+        (la,lo),(lb,lp)=job['a'],job['b']; s=job['m']; pad=max(job.get('rand',3000 if s>1000 else 1500),min(job.get('ruim',15000),.45*s))/111320; co=max(.1,math.cos(math.radians((la+lb)/2))); box=(min(lo,lp)-pad/co,min(la,lb)-pad,max(lo,lp)+pad/co,max(la,lb)+pad)
         inb=shapely.box(*box); clip=lambda L:[x for x in (shapely.LineString(l) for l in L) if x.intersects(inb)]
-        A=clip(NET.lines(job['A'],box)); B=clip(NET.lines(job['B'],box)); g=graph(box,clip(NET.tracks(box)))
+        A=clip(NET.lines(job['A'],box)); B=clip(NET.lines(job['A'],box,1) if job.get('alle') else NET.lines(job['B'],box)); g=graph(box,clip(NET.tracks(box)),job.get('veer',0),s>45000)
         if g is None: return {**job,'fout':'geen wegen'}
         a,b=ends(g,A),ends(g,B); a,b=[x if len(x) else next((y for d in(300,1000,2500) if len(y:=ends(g,[shapely.LineString([(q[1],q[0]),(q[1]+1e-5,q[0])])],d))),x) for x,q in((a,job['a']),(b,job['b']))]
         if not len(a) or not len(b): return {**job,'fout':'geen weg bij het netwerk'}
-        out=[]; cost=g['cost'].copy()
-        for r in range(3):
+        out=[]; cost=g['cost'].copy(); plan=[(cost,b,0)]*3
+        if job.get('breed'): # more ways to look at the same roads: where cyclists ride, as quiet as can be, the finest views; also towards any other piece of the network
+            e=ends(g,clip(NET.lines(job['A'],box,1))); e=np.setdiff1d(e,a); sign=(g['lvl']>0)|g['ridden']|g['cyc']|g['des']; P=[g['cost']*np.where(sign,.45,1),g['cost']*(1.8-g['quiet']),g['cost']*(1.6-g['beauty'])]; plan=plan[:2]+[(p,b,0) for p in P]+([(p,e,1) for p in [g['cost'],*P]] if len(e) else [])
+        for cost,b,other in plan:
             q=search(g,a,b,cost)
-            if not q or not q[1]: break
+            if not q or not q[1]: continue
             ns,ed=q; line=shape(g,ns,ed); mm=measure(g,ed,line,float(hav(line[0,1],line[0,0],line[-1,1],line[-1,0])))
-            if not any(len(set(ed)&set(o['ed']))>.75*len(ed) for o in out): out.append({**mm,'ed':ed,'line':np.round(line,5).tolist()})
+            if not any(len(set(ed)&set(o['ed']))>.75*len(ed) for o in out): out.append({**mm,**({'alle':1} if other else {}),'ed':ed,'line':np.round(line,5).tolist()})
             cost[ed]*=1.5
         for o in out: o.pop('ed')
         return {**job,'opties':out,'t':round(time.time()-t0,1),**({} if out else {'fout':'geen rustige weg'})}
     except Exception: return {**job,'fout':'err','err':traceback.format_exc()[-900:]}
 class Net:
     def __init__(s):
-        s.E=pickle.load(open(D+'netwerk.pickle','rb')); s.bb=s.E['bb']; s.comp=s.E['comp']; s.g=s.E['g']; s.tb=s.E['tb']; s.tl=s.E['tl']
+        s.E=pickle.load(open(D+os.environ.get('NETWERK','netwerk')+'.pickle','rb')); s.bb=s.E['bb']; s.comp=s.E['comp']; s.g=s.E['g']; s.tb=s.E['tb']; s.tl=s.E['tl']
     def hit(s,b,x): return np.flatnonzero((b[:,2]>x[0])&(b[:,0]<x[2])&(b[:,3]>x[1])&(b[:,1]<x[3]))
-    def lines(s,c,x): return [decode(s.g[i]) for i in s.hit(s.bb,x) if s.comp[i]==c]
+    def lines(s,c,x,niet=0): return [decode(s.g[i]) for i in s.hit(s.bb,x) if (s.comp[i]==c)!=niet]
     def tracks(s,x): return [s.tl[i] for i in s.hit(s.tb,x)]
 def main():
     jobs=json.load(open(sys.argv[1])); out=sys.argv[2]; os.makedirs(out,exist_ok=True); jobs=[j for j in jobs if not os.path.exists(f"{out}/{j['id']}.json")]; print(len(jobs),'jobs',flush=True)
