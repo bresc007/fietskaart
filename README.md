@@ -55,6 +55,10 @@ Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en 
 
 Lange reizen die mensen zelf reden en onder een open licentie deelden, als aparte laag met een link naar de maker en de bron. `python3 pipeline/reizen.py` maakt `site/reizen.json` uit [reizen/bronnen.json](reizen/bronnen.json). Hoe je een reis toevoegt en wanneer dat mag, staat in [reizen/README.md](reizen/README.md).
 
+## Verbindingen
+
+Waar twee routes los van elkaar liggen, tekent `build.mjs` een rechte stippellijn. In `verbindingen/lijnen.json` staan wegen die we er zelf voor kozen: rustig, mooi en liefst al door fietsers gebruikt, zonder snelwegen. Hoe we kiezen, met welke factoren en hoe je een nieuwe reeks maakt, staat in [verbindingen/README.md](verbindingen/README.md).
+
 ## Blog
 
 `site/blog.html` toont alle bronnen en links per categorie. De lijst komt uit `site/bronnen.json`, dat `python3 pipeline/bronnen.py` maakt uit `mooi/routes.json`, `officieel/bronnen.json` en `pipeline/boten.json`; `pipeline/mooi.py` doet dat vanzelf mee. Publiceer `bronnen.json` dus samen met `mooi.json`. De fietsreizen leest de pagina rechtstreeks uit `reizen.json`. Welke sites als blog of magazine tellen, staat in `BLOGS` in `pipeline/bronnen.py`. Links in `mooi/dode-links.json` gaven op 31 december 2026 een 404 of 410 en blijven weg.

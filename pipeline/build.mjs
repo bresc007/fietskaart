@@ -1,5 +1,5 @@
 // Turns the raw tiles into a routable network for the page.
-//   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500] [--reizen site/reizen.json] [--zonder-tochten]
+//   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500] [--reizen site/reizen.json] [--zonder-tochten] [--verbindingen verbindingen/lijnen.json | --zonder-verbindingen]
 import { bundle } from './bundel.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import readline from 'node:readline'; import { createRequire } from 'node:module';
 import { MODES, args } from './config.mjs';
@@ -112,6 +112,20 @@ if (!a['zonder-boten']) {
     routes.push(['', `Boot ${b.van} – ${b.naar}`, 8, b.bron, { van: [b.van, ...b.lijn[0]], naar: [b.naar, ...b.lijn.at(-1)], uren: b.uren, fiets: b.fiets, door: b.door, nota: b.nota }]); boats++; });
   for (const [name, p] of ports) if (p.link >= 0) { sa.push(p.i); sb.push(p.link); ss.push(setId([])); sf.push(PORT); log(name, Math.round(p.d / 1000), 'km from a route'); }
   log(boats, 'boats');
+}
+// 3d. connections of our own between loose pieces (verbindingen/lijnen.json): quiet and beautiful roads, chosen by pipeline/verbind.py.
+// Both ends hang on the closest point of the network. They count as a track, so that join() needs no straight jump there.
+const verbindingen = a['zonder-verbindingen'] ? [] : JSON.parse(fs.readFileSync(a.verbindingen || new URL('../verbindingen/lijnen.json', import.meta.url)));
+if (verbindingen.length) {
+  const HOOK = 600, cell = .02, key = (y, x) => Math.floor(y / cell) * 100000 + Math.floor(x / cell), grid = new Map(), put = i => { const k = key(lat[i], lon[i]); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-1) !== i) g.push(i); };
+  for (let i = 0; i < sa.length; i++) if (!sea.has(sa[i]) && !sea.has(sb[i])) { put(sa[i]); put(sb[i]); } for (const w of ways.values()) if (layer(w) === 1) w.n.forEach(put);
+  const closest = ([y, x]) => { let b = [HOOK, -1]; const w = Math.ceil(HOOK / (cell * 111320 * Math.max(.05, Math.cos(y * rad)))); for (let dy = -1; dy <= 1; dy++) for (let dx = -w; dx <= w; dx++) for (const i of grid.get(key(y + dy * cell, x + dx * cell)) || []) { const d = hav(y, x, lat[i], lon[i]); if (d < b[0]) b = [d, i]; } return b[1]; };
+  let laid = 0; for (const v of verbindingen) {
+    const p = v.lijn, u = closest(p[0]), w = closest(p.at(-1)); if (u < 0 || w < 0 || u === w) { log('connection', v.van, '-', v.naar, 'no longer reaches the network'); continue; }
+    const set = setId([routes.length]); routes.push(['', `Verbinding ${v.van} – ${v.naar}, onze keuze, niet bewegwijzerd`, 8, 'https://github.com/bresc007/fietskaart/blob/main/verbindingen/README.md', { uitleg: `Verbinding van onszelf, niet bewegwijzerd en niet nagereden. ${v.waarom}` }]);
+    let o = u; for (const q of p) { const i = lat.length; lat.push(q[0]); lon.push(q[1]); sa.push(o); sb.push(i); ss.push(set); sf.push(TRACK); o = i; } sa.push(o); sb.push(w); ss.push(set); sf.push(TRACK); laid++;
+  }
+  log(laid, 'of', verbindingen.length, 'connections laid');
 }
 const NN = lat.length;
 function adjacency() { const h = new Int32Array(NN + 1); for (let i = 0; i < sa.length; i++) { h[sa[i] + 1]++; h[sb[i] + 1]++; } for (let i = 0; i < NN; i++) h[i + 1] += h[i]; const p = h.slice(), l = new Int32Array(sa.length * 2); for (let i = 0; i < sa.length; i++) { l[p[sa[i]]++] = i; l[p[sb[i]]++] = i; } return [h, l]; }

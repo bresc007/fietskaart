@@ -25,5 +25,9 @@ try {
   hang('planet-gepland.json.gz', 91, { state: 'proposed' }, [[51.0152, 3.7120], [51.03, 3.65]]); hang('planet-ruig.json.gz', 93, { rough: 'yes' }, [[51.0152, 3.7125], [51.09, 3.60], [51.2105, 3.9070]]);
   execFileSync('node', ['pipeline/build.mjs', '--mode', 'bike', '--in', path.join(dir, 'in'), '--out', out, '--reizen', path.join(dir, 'reizen.json')], { stdio: ['ignore', 'ignore', 'inherit'] });
   { const on = new Set(read('net.json').flatMap(r => [r[0], r[1]])), links = read('ruig.json').net.filter(r => r[4] === 2); assert.equal(links.length, 2, 'a rough road hangs on ' + links.length + ' ends'); assert(links.every(r => on.has(r[0]) || on.has(r[1])), 'a rough road hangs on a planned route'); }
-  console.log('build ok');
+  // a connection of our own takes the place of the straight jump between two routes, and one that reaches nothing is left out
+  const two = path.join(dir, 'twee'), jumps = () => read('net.json').filter(r => r[4] === 3 || r[4] === 4).length; fs.mkdirSync(two); fs.renameSync(path.join(dir, 'in', 'planet.json.gz'), path.join(two, 'planet.json.gz')); file('planet-officieel.json.gz', 'ncn', 5, 51.4, 3.9); fs.renameSync(path.join(dir, 'in', 'planet-officieel.json.gz'), path.join(two, 'planet-officieel.json.gz'));
+  const lay = list => { fs.writeFileSync(path.join(dir, 'v.json'), JSON.stringify(list)); execFileSync('node', ['pipeline/build.mjs', '--mode', 'bike', '--in', two, '--out', out, '--zonder-tochten', '--zonder-boten', '--verbindingen', path.join(dir, 'v.json')], { stdio: ['ignore', 'ignore', 'inherit'] }); };
+  const v = { van: 'A', naar: 'B', waarom: 'Rustig.', lijn: [[51.285, 3.986], [51.35, 3.92], [51.4, 3.901]] };
+  lay([]); assert.equal(jumps(), 1); lay([v, { ...v, lijn: [[10, 10], [10.1, 10]] }]); assert.equal(jumps(), 0, 'the connection did not replace the jump'); assert.equal(read('routes.json').filter(r => /^Verbinding A – B/.test(r[1])).length, 1); console.log('build ok');
 } finally { fs.rmSync(dir, { recursive: true }); }
