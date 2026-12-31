@@ -1,5 +1,5 @@
 // Good routes per country, picked by hand from many sources (mooi/routes.json): their own layer, not part of the reach calculation.
-// The data is only fetched when someone asks for it. Without mooi.json the page works as if this file wasn't there.
+// The data is fetched once the map can be used. Without mooi.json the page works as if this file wasn't there.
 (() => {
   const nf = new Intl.NumberFormat('nl-BE'), land = new Intl.DisplayNames(['nl'], { type: 'region' }), el = (tag, text, more) => Object.assign(document.createElement(tag), { textContent: text ?? '' }, more);
   let all = [], lines = {}, on = false, open = null, box = null, card = null, tick, pick, list, note;
@@ -11,11 +11,11 @@
   const ids = r => r.osm ? r.osm.map(String) : r.lijn ? [r.lijn] : [], of = r => ids(r).flatMap(i => lines[i].ps); // a line from OpenStreetMap, or one of our own
   function start() {
     const nets = document.querySelectorAll('#opts .nets'); if (!window.Kaart || !nets.length) return;
-    box = el('div', '', { id: 'mooi' }); [...nets].at(-1).after(box); document.head.append(el('style', css)); document.getElementById('reizen')?.addEventListener('click', () => { if (open) { close(); Kaart.redraw(); } }); Kaart.layers.push({ draw, tap });
+    box = el('div', '', { id: 'mooi' }); [...nets].at(-1).after(box); document.head.append(el('style', css)); document.getElementById('reizen')?.addEventListener('click', () => { if (open) { close(); Kaart.redraw(); } }); Kaart.layers.push({ draw, find, close });
     tick = el('input', '', { type: 'checkbox', id: 'n-mooi' }); const label = el('label'); label.append(tick, 'Mooie routes per land tonen');
     pick = el('select', '', { hidden: true, onchange: choose }); pick.setAttribute('aria-label', 'Kies een land'); list = el('div'); note = el('p', '', { hidden: true });
-    tick.onchange = async () => { on = tick.checked; if (on && !all.length) await load(); pick.hidden = list.hidden = !(on && all.length); if (!on) { note.hidden = true; close(); } Kaart.redraw(); };
-    box.append(label, note, pick, list);
+    tick.onchange = async () => { on = tick.checked; Kaart.keep('mooi', on); if (on && !all.length) await load(); pick.hidden = list.hidden = !(on && all.length); Kaart.legend('mooi', on); if (!on) { note.hidden = true; close(); } Kaart.redraw(); };
+    box.append(label, note, pick, list); Kaart.ready.then(() => { if (Kaart.wants('mooi')) { tick.checked = true; tick.onchange(); } });
   }
   async function load() {
     note.hidden = false; note.textContent = 'Routes laden…';
@@ -43,16 +43,16 @@
   function close() { open = null; if (card) card.hidden = true; }
   function trace(cx, p, { sx, sy }) { let X = 0, Y = 0; for (let i = 0; i < p.length; i += 2) { const x = sx(p[i]), y = sy(p[i + 1]); if (!i || Math.abs(p[i] - p[i - 2]) > .5) cx.moveTo(x, y); else if (Math.abs(x - X) + Math.abs(y - Y) > 1.5 || i === p.length - 2) cx.lineTo(x, y); else continue; X = x; Y = y; } }
   const seen = (b, m) => m.sx(b[2]) > 0 && m.sx(b[0]) < m.W && m.sy(b[3]) > 0 && m.sy(b[1]) < m.H;
-  function draw(cx, map) {
-    if (!on) return; const lw = Math.max(1.2, Math.min(4, 1.7 + Math.log2(map.k / 9000) * .4)), st = getComputedStyle(tick), ink = st.accentColor, edge = st.getPropertyValue('outline-color'); cx.save(); cx.lineJoin = 'round';
+  function draw(cx, map, over) {
+    if (!on || over && !open) return; const lw = Math.max(1.2, Math.min(4, 1.7 + Math.log2(map.k / 9000) * .4)), st = getComputedStyle(tick), ink = st.accentColor, edge = st.getPropertyValue('outline-color'); cx.save(); cx.lineJoin = 'round';
     const top = new Set(open ? ids(open) : []), vis = Object.entries(lines).filter(([, l]) => seen(l.b, map));
-    for (const wide of [false, true]) { cx.beginPath(); for (const [i, l] of vis) if (top.has(i) === wide) for (const p of l.ps) trace(cx, p, map); const w = lw * (wide ? 2.2 : 1); cx.strokeStyle = edge; cx.lineWidth = w + 2.5; cx.stroke(); cx.strokeStyle = ink; cx.lineWidth = w; cx.stroke(); } // dark ink with a light edge
+    for (const wide of over ? [true] : [false]) { cx.beginPath(); for (const [i, l] of vis) if (top.has(i) === wide) for (const p of l.ps) trace(cx, p, map); const w = lw * (wide ? 2.2 : 1); cx.strokeStyle = edge; cx.lineWidth = w + 2.5; cx.stroke(); cx.strokeStyle = ink; cx.lineWidth = w; cx.stroke(); } // dark ink with a light edge
     cx.restore();
   }
-  function tap(x, y, map) { // true when the tap was on a route
+  function find(x, y, map) { // the route under a tap
     let hit = null, best = 10; if (on) for (const [i, l] of Object.entries(lines)) if (seen(l.b, map)) for (const p of l.ps) for (let k = 2; k < p.length; k += 2) {
       if (Math.abs(p[k] - p[k - 2]) > .5) continue; const a = map.sx(p[k - 2]) - x, b = map.sy(p[k - 1]) - y, c = map.sx(p[k]) - x - a, d = map.sy(p[k + 1]) - y - b, t = Math.max(0, Math.min(1, -(a * c + b * d) / (c * c + d * d || 1))), q = Math.hypot(a + t * c, b + t * d); if (q < best) { best = q; hit = i; } }
-    const r = hit && (all.find(r => r.land === pick.value && ids(r).includes(hit)) || all.find(r => ids(r).includes(hit))); if (r) show(r); else close(); return !!r;
+    const r = hit && (all.find(r => r.land === pick.value && ids(r).includes(hit)) || all.find(r => ids(r).includes(hit))); return r && { label: 'Mooie route: ' + r.naam, show: () => { show(r); Kaart.redraw(); } };
   }
   start();
 })();
