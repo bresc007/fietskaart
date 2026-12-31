@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id), nf = new Intl.NumberFormat('nl-BE')
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
 const site = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const link = (text, u) => /^https?:\/\//.test(u || '') ? el('a', { textContent: text, href: u, target: '_blank', rel: 'noopener' }) : null; // the data comes from outside: only ever link to a web page
-const land = c => { try { return names.of(c); } catch { return c; } }, plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const land = c => { if (c === 'EUROPA') return 'Europa'; try { return names.of(c); } catch { return c; } }, plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const row = (title, sub, links, more = '') => ({ title, sub, links: links.filter(l => l?.[1]), find: plain([title, sub, more, ...links.map(l => l?.[1])].filter(Boolean).join(' ')) });
 
 const BASE = [
@@ -24,8 +24,9 @@ const CATS = [
   { id: 'blogs', name: 'Blogs en magazines', about: 'Artikels en reisverhalen over routes op de kaart.' },
   { id: 'reizen', name: 'Fietsreizen', about: 'Lange reizen die mensen zelf reden en waarvan ze de track deelden.' },
   { id: 'routes', name: 'Routes per land', about: 'De site van elke route en waar we ze vonden. Kies een land.', group: true },
+  { id: 'officieel', name: 'Officiële routes', about: 'Routes van overheden en EuroVelo die nog niet in OpenStreetMap stonden en die we toevoegden. We namen alleen de ontbrekende stukken over en knoopten ze vast aan de andere routes.', group: true },
   { id: 'boten', name: 'Boten', about: 'Veren en schepen die je over zee brengen. Vraag altijd zelf na of ze varen en of je fiets mee mag.' },
-  { id: 'data', name: 'Open data', about: 'Officiële bestanden over fietsroutes die we vonden, per land. Ze staan nog niet op de kaart: de lijnen komen uit OpenStreetMap.', group: true },
+  { id: 'data', name: 'Open data', about: 'Officiële bestanden over fietsroutes die we vonden, per land. Wat we eruit gebruiken, staat bij "Officiële routes"; de rest staat niet op de kaart.', group: true },
   { id: 'basis', name: 'Kaart en software', about: 'Waar de kaart zelf op steunt.', rows: BASE.map(([n, t, u]) => row(n, t, [[site(u), u]])) },
 ];
 const by = Object.fromEntries(CATS.map(c => [c.id, c]));
@@ -35,6 +36,7 @@ function fill(d) {
   by.blogs.rows = d.blogs.map(b => row(b.naam, null, b.stukken.map(s => [s.over.map(o => o.over + (o.land ? ` (${land(o.land)})` : '')).join(', '), s.url]), b.site + ' ' + b.stukken.flatMap(s => s.over.map(o => o.over + ' ' + (o.land ? land(o.land) : ''))).join(' ')));
   by.routes.rows = d.routes.map(r => ({ ...row(r.naam, [r.regio, r.km && `${nf.format(Math.round(r.km))} km`].filter(Boolean).join(' · '), [...r.links.map(u => [site(u), u]), r.osm && ['OpenStreetMap', 'https://www.openstreetmap.org/relation/' + r.osm]], land(r.land)), land: land(r.land) })).sort(byLand);
   by.boten.rows = d.boten.map(b => row(`${b.van} - ${b.naar}`, `${b.door}. ${b.fiets === 'ja' ? 'Fiets kan mee volgens de bron' : 'Vraag na of je fiets mee mag'}.`, [[site(b.bron), b.bron]]));
+  by.officieel.rows = (d.officieel || []).map(o => ({ ...row(o.naam, `${o.uitgever}. ${o.vermelding}`, [[site(o.url), o.url], ['Licentie: ' + o.licentie, o.licentieUrl]], land(o.land)), land: land(o.land) })).sort(byLand);
   by.data.rows = d.data.map(o => ({ ...row(o.naam, 'Licentie: ' + (o.licentie || 'niet gevonden'), [[site(o.url), o.url]], land(o.land)), land: land(o.land) })).sort(byLand);
 }
 const journeys = d => { by.reizen.rows = d.reizen.map(r => row(r.titel, `${r.maker}, ${r.jaar}, ${nf.format(r.km)} km. ` + (r.licentie === 'geen' ? 'Zelf online gezet zonder licentie. We hebben nog geen toestemming gevraagd.' : `Licentie: ${r.licentie}.`), [['Site van de maker', r.website], r.bron !== r.website && ['Waar de track staat', r.bron], r.licentie !== 'geen' && ['Licentie', r.licentieUrl]])); };

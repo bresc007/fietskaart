@@ -16,4 +16,6 @@ https://github.com/bresc007/fietskaart/issues to ask.
 
 This licence does not cover the route data. Data files made by the pipeline
 contain information from OpenStreetMap, (c) OpenStreetMap contributors, under
-the Open Database License (ODbL) 1.0.
+the Open Database License (ODbL) 1.0. They also contain official route data from
+governments and EuroVelo; each source, its licence and its credit line are listed
+in officieel/bronnen.json and on the page "Blog".

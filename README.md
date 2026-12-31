@@ -57,7 +57,7 @@ Lange reizen die mensen zelf reden en onder een open licentie deelden, als apart
 
 ## Blog
 
-`site/blog.html` toont alle bronnen en links per categorie. De lijst komt uit `site/bronnen.json`, dat `python3 pipeline/bronnen.py` maakt uit `mooi/routes.json` en `pipeline/boten.json`; `pipeline/mooi.py` doet dat vanzelf mee. Publiceer `bronnen.json` dus samen met `mooi.json`. De fietsreizen leest de pagina rechtstreeks uit `reizen.json`. Welke sites als blog of magazine tellen, staat in `BLOGS` in `pipeline/bronnen.py`. Links in `mooi/dode-links.json` gaven op 31 december 2026 een 404 of 410 en blijven weg.
+`site/blog.html` toont alle bronnen en links per categorie. De lijst komt uit `site/bronnen.json`, dat `python3 pipeline/bronnen.py` maakt uit `mooi/routes.json`, `officieel/bronnen.json` en `pipeline/boten.json`; `pipeline/mooi.py` doet dat vanzelf mee. Publiceer `bronnen.json` dus samen met `mooi.json`. De fietsreizen leest de pagina rechtstreeks uit `reizen.json`. Welke sites als blog of magazine tellen, staat in `BLOGS` in `pipeline/bronnen.py`. Links in `mooi/dode-links.json` gaven op 31 december 2026 een 404 of 410 en blijven weg.
 
 ## Bestanden
 
@@ -88,7 +88,16 @@ De code valt onder de [GNU AGPL, versie 3](LICENSE). Je mag ze gratis gebruiken,
 
 Wil je de code gebruiken zonder je eigen code open te zetten? Dan is een aparte betaalde licentie mogelijk. Vraag ernaar via een [issue](https://github.com/bresc007/fietskaart/issues).
 
-De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.json`) vallen daar niet onder. Routes: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). Plaatsen: GeoNames, CC BY. Landsgrenzen: Natural Earth, publiek domein. Fietsreizen (`reizen.json`): elke reis heeft een eigen maker en licentie, vermeld op de kaart en in `reizen/bronnen.json`.
+De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.json`) vallen daar niet onder. Routes: © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). Officiële routes: elke bron heeft een eigen licentie en vermelding, zie `officieel/bronnen.json`. Plaatsen: GeoNames, CC BY. Landsgrenzen: Natural Earth, publiek domein. Fietsreizen (`reizen.json`): elke reis heeft een eigen maker en licentie, vermeld op de kaart en in `reizen/bronnen.json`.
+
+## Officiële routes
+
+`officieel/bronnen.json` lijst routebestanden van overheden en EuroVelo op, met licentie en vermelding. `pipeline/officieel.py` haalt ze op, houdt alleen de stukken over die niet binnen zo'n 100 tot 200 meter van een bekende route liggen, en knoopt die vast aan de dichtste OpenStreetMap-punten. Draai het na het ophalen van de wereldbestanden en voor `build.mjs`:
+
+    pip install numpy scipy geopandas orjson
+    python3 pipeline/officieel.py --in raw --out raw --cache officieel-cache
+
+Dat geeft `raw/planet-officieel.json.gz` en `raw/planet-regional-officieel.json.gz`, die `build.mjs` vanzelf meeneemt, en `raw/officieel.json` met het aantal kilometer per bron. Met `--vers` haalt het alles opnieuw op; pas dan ook `opgehaald` aan in de lijst. Een bron met `uit` doet niet mee, met de reden erbij.
 
 ## Mooie routes per land
 
