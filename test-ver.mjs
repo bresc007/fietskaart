@@ -5,6 +5,7 @@ const E = createRequire(import.meta.url)('./site/engine.js'), dir = process.argv
 const STARTS = { Gent: [51.05, 3.72], Denver: [39.74, -104.99], Taipei: [25.04, 121.56], Sydney: [-33.87, 151.21] }, ALL = 31, MIN_KM = 25000, MIN_SHARE = .9, MIN_BOATS = 25, WORLD = 40e6;
 if (!fs.existsSync(path.join(dir, 'net.json'))) { if (process.argv[2]) throw Error('no net.json in ' + dir); console.log('ver: no build here, skipped'); process.exit(); }
 const errors = [], G = E.build(read('knoop-net.json'), E.build(read('net.json'))), total = G.E.reduce((s, e) => s + e.m, 0);
+const [meta] = read('meta.json'), routes = read('routes.json'); E.sail(G, e => e.f === 7 ? routes[e.r[0]][4].uren : e.f === 1 ? e.m / 30000 : 0, meta.speed, meta.hours); // a boat costs its sailing time, as on the page
 for (const [name, [la, lo]] of Object.entries(STARTS)) {
   const at = E.nearest(G, E.mx(lo), E.my(la), .01, ALL); if (!at) { errors.push(name + ': no route nearby'); continue; }
   const R = E.reach(G, at, ALL); let far = 0, on = 0, boats = 0; for (const d of R.D) if (d <= WORLD && d > far) far = d;

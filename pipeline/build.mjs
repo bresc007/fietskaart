@@ -1,5 +1,5 @@
 // Turns the raw tiles into a routable network for the page.
-//   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500] [--reizen site/reizen.json]
+//   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500] [--reizen site/reizen.json] [--zonder-tochten]
 import { bundle } from './bundel.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import readline from 'node:readline'; import { createRequire } from 'node:module';
 import { MODES, args } from './config.mjs';
@@ -66,13 +66,16 @@ segments(0); // the signposted routes first: they must hang together without the
 
 // 3b. --reizen reizen.json: journeys that people shared carry the reach where there is no signposted route. Only the stretches
 // away from the network count; they hang on it with a short link wherever they pass by. A file built with this holds their tracks.
+// The well-known tours without signposts of mooi/routes.json count in the same way: a line of our own over ordinary roads (mooi/lijnen.json).
 const TRACK = 7, SKETCH = 8, NEARBY = 1500, AWAY = 50000; let journeys = 0;
-if (a.reizen) {
+const mooi = f => JSON.parse(fs.readFileSync(new URL('../mooi/' + f, import.meta.url))), drawn = a['zonder-tochten'] ? {} : mooi('lijnen.json');
+const tours = a['zonder-tochten'] ? [] : mooi('routes.json').flatMap(e => e.routes.filter(r => r.lijn).map(r => { const id = e.land + '|' + r.naam; return { id, titel: r.naam, website: r.website || r.bronnen[0], delen: drawn[id].map(l => ['fiets', 0, l]) }; }));
+if (a.reizen || tours.length) {
   const cell = 0.02, key = (y, x) => Math.floor(y / cell) * 100000 + Math.floor(x / cell), grid = new Map(), put = i => { const k = key(lat[i], lon[i]); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-1) !== i) g.push(i); };
   for (const w of ways.values()) if (layer(w) < 2) w.n.forEach(put); // the junction networks count here too
   const beside = (y, x) => { let b = [NEARBY, -1]; const w = Math.ceil(NEARBY / (cell * 111320 * Math.max(.05, Math.cos(y * rad)))); for (let dy = -1; dy <= 1; dy++) for (let dx = -w; dx <= w; dx++) for (const i of grid.get(key(y + dy * cell, x + dx * cell)) || []) { const d = hav(y, x, lat[i], lon[i]); if (d < b[0]) b = [d, i]; } return b; };
   const decode = s => { const o = []; let i = 0, y = 0, x = 0; const n = () => { let r = 0, b, k = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << k; k += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += n(); x += n(); o.push([y / 1e4, x / 1e4]); } return o; };
-  for (const j of JSON.parse(fs.readFileSync(a.reizen)).reizen) {
+  for (const j of [...(a.reizen ? JSON.parse(fs.readFileSync(a.reizen)).reizen : []), ...tours]) {
     const set = setId([routes.length]), fresh = []; let metres = 0;
     for (const [vehicle, , line] of j.delen) {
       if (vehicle !== 'fiets' && vehicle !== 'schets') continue; const f = vehicle === 'fiets' ? TRACK : SKETCH, p = [];
@@ -86,7 +89,7 @@ if (a.reizen) {
       for (const q of stops) { if (at[q[1]] - at[q[0]] < 10000) { hooks.push(q); continue; } if (q[0] > from) take((hooks.push([q[0], q[0], q[0]]), q[0])); from = q[1]; hooks = [[q[1], q[1], q[1]]]; }
       if (from < p.length - 1) take(p.length - 1);
     }
-    fresh.forEach(put); journeys++; routes.push(['', j.titel + ', gefietst door ' + j.maker, 8, j.website || j.bron]); log(j.id, Math.round(metres / 1000), 'km where there is no route');
+    fresh.forEach(put); journeys++; routes.push(['', j.titel + (j.maker ? ', gefietst door ' + j.maker : ', niet bewegwijzerd'), 8, j.website || j.bron]); log(j.id, Math.round(metres / 1000), 'km where there is no route');
   }
 }
 

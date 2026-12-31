@@ -65,7 +65,8 @@ const Engine = (() => {
     for (let g = 0; g < G.n; g++) { const k = R.via[x], q = G.E[k]; if (k === R.s.e && (Math.abs(R.D[x] - (q.u === x ? R.s.t : 1 - R.s.t) * q.len) < 1e-6)) { o.push([k, R.s.t, q.u === x ? 0 : 1]); break; } const y = q.u === x ? q.v : q.u; o.push([k, q.u === x ? 1 : 0, q.u === x ? 0 : 1]); x = y; } return o.reverse();
   }
   function point(e, t) { let k = 1; while (k < e.c.length - 1 && e.c[k] < t) k++; const a = e.c[k - 1], b = e.c[k], f = b > a ? (t - a) / (b - a) : 0; return [e.p[2 * k - 2] + (e.p[2 * k] - e.p[2 * k - 2]) * f, e.p[2 * k - 1] + (e.p[2 * k + 1] - e.p[2 * k - 1]) * f]; }
-  function nearest(G, x, y, max, mask, R) { let b = null; for (let i = 0; i < G.E.length; i++) { const e = G.E[i], q = e.box; if (e.f || !open(e, mask) || x < q[0] - max || x > q[2] + max || y < q[1] - max || y > q[3] + max || (R && R.D[e.u] === Infinity && i !== R.s.e)) continue;
+  function nearest(G, x, y, max, mask, R, kind = 0) { // kind: 0 signposted routes, 5 shared journeys and tours without signposts
+    let b = null; for (let i = 0; i < G.E.length; i++) { const e = G.E[i], q = e.box; if (e.f !== kind || !open(e, mask) || x < q[0] - max || x > q[2] + max || y < q[1] - max || y > q[3] + max || (R && R.D[e.u] === Infinity && i !== R.s.e)) continue;
       for (let k = 2; k < e.p.length; k += 2) { const ax = e.p[k - 2], ay = e.p[k - 1], bx = e.p[k] - ax, by = e.p[k + 1] - ay, L = bx * bx + by * by, f = L ? Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / L)) : 0, d = Math.hypot(x - ax - f * bx, y - ay - f * by); if (d < max) { max = d; b = { e: i, t: e.c[k / 2 - 1] + (e.c[k / 2] - e.c[k / 2 - 1]) * f }; } } } return b; }
   return { build, parse, join, span, sail, sailed, boat, reach, tie, dist, pieces, path, point, nearest, mx, my, unmy };
 })();

@@ -11,6 +11,7 @@ const row = (title, sub, links, more = '') => ({ title, sub, links: links.filter
 
 const BASE = [
   ['OpenStreetMap', 'Alle bewegwijzerde routes, knooppunten en veren. © OpenStreetMap contributors, licentie ODbL.', 'https://www.openstreetmap.org/copyright'],
+  ['Overture Maps Foundation', 'De wegen waarover we de lijn van bekende tochten zonder bewegwijzering legden. © OpenStreetMap contributors, Overture Maps Foundation, licentie ODbL.', 'https://docs.overturemaps.org/attribution/'],
   ['GeoNames', 'Plaatsnamen om op te zoeken. Licentie CC BY.', 'https://www.geonames.org'],
   ['Natural Earth', 'Landsgrenzen en kusten. Publiek domein.', 'https://www.naturalearthdata.com'],
   ['Terrain Tiles', 'Hoogtes en reliëf in "Teken je rit", uit meerdere open hoogtebestanden.', 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'],

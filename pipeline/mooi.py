@@ -19,17 +19,20 @@ def encode(line):  # the polyline of net.json: latitude and longitude in steps o
     return ''.join(o)
 
 lines, used, routes = json.load(open(a.lines)), {}, []
+own = json.load(open('mooi/lijnen.json'))  # tours without signposts: a line of our own over ordinary roads, by land|naam
 for e in json.load(open('mooi/routes.json')):
     for r in e['routes']:
         have = [str(i) for i in r['osm'] if str(i) in lines]; long = sum(lines[i]['km'] for i in have)
-        q = {k: r[k] for k in ('naam', 'naam_lokaal', 'km', 'soort', 'ondergrond', 'van_naar', 'waarom', 'let_op', 'website', 'gpx') if r.get(k)}
+        q = {k: r[k] for k in ('naam', 'naam_lokaal', 'km', 'soort', 'ondergrond', 'van_naar', 'waarom', 'let_op', 'website', 'gpx', 'reisadvies') if r.get(k) and r[k] != 'ok'}
         q['land'] = e['land']; q['web'] = q.pop('website', None) or next(iter(r.get('bronnen') or []), None)
         if e['regio']: q['regio'] = REGIO[e['regio']]
         if have:
             q['osm'] = [int(i) for i in have]
             if r.get('km') and long < .7 * r['km']: q['deel'] = 1  # only part of the route is in OpenStreetMap
             for i in have: used[i] = [encode(l) for l in lines[i]['lines']]
+        elif r.get('lijn'):
+            q['lijn'] = e['land'] + '|' + r['naam']; used[q['lijn']] = own[q['lijn']]
         routes.append(q)
 with open(a.out, 'w') as h: json.dump({'routes': routes, 'lijnen': used}, h, ensure_ascii=False, separators=(',', ':'))
-print(len(routes), 'routes,', sum('osm' in r for r in routes), 'with a line,', len({r['land'] for r in routes}), 'countries')
+print(len(routes), 'routes,', sum('osm' in r or 'lijn' in r for r in routes), 'with a line,', len({r['land'] for r in routes}), 'countries')
 bronnen.write(os.path.join(os.path.dirname(a.out), 'bronnen.json'))  # the tab "Blog" lists the same routes, so both files are made together
