@@ -141,7 +141,7 @@ def graph(box,tracks,veer=0,groot=0):
     ridden=near(np.array(tracks,object),70) if len(tracks) else np.zeros(m,bool)
     cost=cost*(1.4-.7*b)*np.where(ridden,.78,1)
     iy,jx=ix(nx[:,0],nx[:,1]); 
-    return dict(u=u,v=v,ln=ln,cost=cost,ok=ok,nx=nx,sg=sg,a0=at[k],a1=at[k+1],xy=xy,start=start,cum=cum,L=L,cls=cls,quiet=quiet,surf=surf,lvl=lvl,prim=prim,beauty=b,ridden=ridden,built=built,ind=ind,water=water,nat=nat,prot=prot,relief=relief,special=special,vine=vine,kx=kx,M=M,ix=ix)
+    return dict(u=u,v=v,ln=ln,cost=cost,ok=ok,nx=nx,sg=sg,a0=at[k],a1=at[k+1],xy=xy,start=start,cum=cum,L=L,cls=cls,quiet=quiet,surf=surf,lvl=lvl,prim=prim,des=des,cyc=np.array([cls[q]=='cycleway' for q in sg]),beauty=b,ridden=ridden,built=built,ind=ind,water=water,nat=nat,prot=prot,relief=relief,special=special,vine=vine,kx=kx,M=M,ix=ix)
 def ends(g,lines,dist=90): # road nodes beside these network lines
     if not len(lines): return np.array([],int)
     gg=shapely.transform(np.array(lines,object),lambda c:c*[g['kx'],1]); deg=np.zeros(len(g['nx']),bool); deg[g['u'][g['ok']]]=deg[g['v'][g['ok']]]=True; c=np.flatnonzero(deg); return c[np.unique(STRtree(gg).query(shapely.points(g['nx'][c]*[g['kx'],1]),predicate='dwithin',distance=dist/111320)[0])]
@@ -163,7 +163,7 @@ def measure(g,ed,line,straight):
     for e in ed: run=run+g['ln'][e] if g['prim'][e] else 0; mx=max(mx,run)
     cl=C.Counter()
     for e in ed: cl[g['cls'][g['sg'][e]]]+=g['ln'][e]
-    return dict(km=round(km/1000,2),straight=round(straight/1000,2),quiet=av(g['quiet']),beauty=av(g['beauty']),surf=av(g['surf']),route=av((g['lvl']>0)*1.),ridden=av(g['ridden']*1.),prim=av(g['prim']*1.),primrun=round(mx),water=av(g['water']*1.),nat=av(g['nat']*1.),prot=av(g['prot']*1.),relief=av(g['relief']),special=av(g['special']*1.),vine=av(g['vine']*1.),built=av(g['built']*1.),ind=av(g['ind']*1.),up=round(up),steep=round(float(st),3),cls={k:round(v) for k,v in cl.items()})
+    return dict(des=av((g['des']&~g['cyc'])*1.),km=round(km/1000,2),straight=round(straight/1000,2),quiet=av(g['quiet']),beauty=av(g['beauty']),surf=av(g['surf']),route=av((g['lvl']>0)*1.),ridden=av(g['ridden']*1.),prim=av(g['prim']*1.),primrun=round(mx),water=av(g['water']*1.),nat=av(g['nat']*1.),prot=av(g['prot']*1.),relief=av(g['relief']),special=av(g['special']*1.),vine=av(g['vine']*1.),built=av(g['built']*1.),ind=av(g['ind']*1.),up=round(up),steep=round(float(st),3),cls={k:round(v) for k,v in cl.items()})
 def do(job):
     global NET
     t0=time.time(); NET=NET or Net(); pa.default_memory_pool().release_unused()
@@ -174,12 +174,14 @@ def do(job):
         if g is None: return {**job,'fout':'geen wegen'}
         a,b=ends(g,A),ends(g,B); a,b=[x if len(x) else next((y for d in(300,1000,2500) if len(y:=ends(g,[shapely.LineString([(q[1],q[0]),(q[1]+1e-5,q[0])])],d))),x) for x,q in((a,job['a']),(b,job['b']))]
         if not len(a) or not len(b): return {**job,'fout':'geen weg bij het netwerk'}
-        out=[]; cost=g['cost'].copy()
-        for r in range(3):
+        out=[]; cost=g['cost'].copy(); plan=[(cost,b,0)]*3
+        if job.get('breed'): # more ways to look at the same roads: where cyclists ride, as quiet as can be, the finest views; also towards any other piece of the network
+            e=ends(g,clip(NET.lines(job['A'],box,1))); e=np.setdiff1d(e,a); sign=(g['lvl']>0)|g['ridden']|g['cyc']|g['des']; P=[g['cost']*np.where(sign,.45,1),g['cost']*(1.8-g['quiet']),g['cost']*(1.6-g['beauty'])]; plan=plan[:2]+[(p,b,0) for p in P]+([(p,e,1) for p in [g['cost'],*P]] if len(e) else [])
+        for cost,b,other in plan:
             q=search(g,a,b,cost)
-            if not q or not q[1]: break
+            if not q or not q[1]: continue
             ns,ed=q; line=shape(g,ns,ed); mm=measure(g,ed,line,float(hav(line[0,1],line[0,0],line[-1,1],line[-1,0])))
-            if not any(len(set(ed)&set(o['ed']))>.75*len(ed) for o in out): out.append({**mm,'ed':ed,'line':np.round(line,5).tolist()})
+            if not any(len(set(ed)&set(o['ed']))>.75*len(ed) for o in out): out.append({**mm,**({'alle':1} if other else {}),'ed':ed,'line':np.round(line,5).tolist()})
             cost[ed]*=1.5
         for o in out: o.pop('ed')
         return {**job,'opties':out,'t':round(time.time()-t0,1),**({} if out else {'fout':'geen rustige weg'})}

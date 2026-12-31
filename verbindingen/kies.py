@@ -7,7 +7,7 @@ D=os.path.join(os.environ.get('WERK','/tmp/werk'),''); os.makedirs(D+'gps',exist
 WEIGHT=dict(rust=30,uitzicht=25,fietsers=20,wegdek=10,omweg=10,klim=5)
 def parts(o,gps=None):
     r=o['km']/max(.3,o['straight']); c=1-(1-o['route'])*(1-o['ridden'])
-    c=1-(1-c)*(1-.6*o['cls'].get('cycleway',0)/(sum(o['cls'].values()) or 1)) # a cycle path was made for cyclists
+    c=1-(1-c)*(1-.6*min(1,o.get('des',0)+o['cls'].get('cycleway',0)/(sum(o['cls'].values()) or 1))) # a cycle path, or a road that is officially meant for cyclists
     if gps is not None: c=1-(1-c)*(1-min(1,1.2*gps))
     return dict(rust=min(1,o['quiet']/.9),uitzicht=min(1,o['beauty']/.6),fietsers=c,wegdek=min(1,max(0,(o['surf']-.25)/.65)),omweg=min(1,max(0,(2.4-r)/1.2)),klim=min(1,max(0,(.14-o['steep'])/.08))*min(1,max(.3,(35-o['up']/max(o['km'],1))/20)))
 score=lambda p:sum(WEIGHT[k]*v for k,v in p.items())
@@ -59,7 +59,7 @@ def town(x,y,no=None):
     return b and b[1]
 def hooks(j,o):
     r=[]
-    for (x,y),c,p,n in((o['line'][0],j['A'],j['a'],0),(o['line'][-1],j['A'] if j.get('alle') else j['B'],j['b'],j.get('alle',0))):
+    for (x,y),c,p,n in((o['line'][0],j['A'],j['a'],0),(o['line'][-1],j['A'] if (o.get('alle') or j.get('alle')) else j['B'],j['b'],(o.get('alle') or j.get('alle',0)))):
         k=math.cos(math.radians(y)); L=[shapely.LineString([(X*k,Y) for X,Y in l]) for l in NET.lines(c,(x-.01/k,y-.01,x+.01/k,y+.01),n)]; d=min([111320*shapely.distance(shapely.Point(x*k,y),l) for l in L]+[111320*math.hypot((x-p[1])*k,y-p[0])]); r.append(d)
     return max(r)
 def main():
