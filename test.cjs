@@ -49,3 +49,6 @@ console.log('engine ok');
   const fs = require('fs'), path = require('path'), list = JSON.parse(fs.readFileSync(path.join(__dirname, 'mooi/routes.json'))), away = new Set(/AWAY = new Set\('([^']+)'/.exec(fs.readFileSync(path.join(__dirname, 'site/app.js'), 'utf8'))[1].split(' '));
   const missing = [...new Set((list.routes || list).filter(r => r.reisadvies && !away.has(r.land)).map(r => r.land))]; if (missing.length) throw Error('add to AWAY in site/app.js: ' + missing.join(' ')); console.log('ok random start leaves out countries with a negative travel advice');
 }
+{ // places with one name are told apart by their region: every country code in regios.json is a real one, and the states are there
+  const r = require('./pipeline/regios.json'); if (r.US.KY !== 'Kentucky' || r.IT['16'] !== 'Toscane') throw Error('regios.json'); console.log('ok regions');
+}

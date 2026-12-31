@@ -27,6 +27,7 @@ button{font:inherit;color:inherit;cursor:pointer}button:disabled{opacity:.4;curs
 input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--near)}
 .seg{display:flex;border:1px solid var(--line)}.seg label{flex:1;position:relative;text-align:center}.seg input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.seg span{display:block;padding:10px 4px 7px;min-height:42px;font-size:15px}.seg input:checked+span{background:var(--ink);color:var(--bg);font-weight:600}.seg input:focus-visible+span{outline:3px solid var(--path)}
 .row{display:flex;justify-content:space-between;font-size:15px;margin-top:10px}.row output{font-weight:600}
+#pro{position:relative}#tip{position:absolute;top:2px;left:62px;margin:0;padding:5px 12px 3px;background:var(--ink);color:var(--panel);font-size:16px;font-weight:600;pointer-events:none}
 #prof{display:block;width:100%;height:190px;touch-action:none;cursor:crosshair}
 #pre{display:flex;gap:6px;overflow-x:auto;margin-top:4px}#pre button{flex:none;border:1px solid var(--line);background:none;min-height:44px;padding:4px 12px;font-size:15px}#pre #undo{margin-left:auto}
 #res h2{font-size:20px;line-height:1.15;margin:0 0 2px;font-weight:800}#res p{margin:0;font-size:15px}#res .dim{color:var(--soft)}
@@ -50,7 +51,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--near)}
 <div class="seg" role="radiogroup" aria-label="Soort rit"><label><input type="radio" name="kind" id="loop" checked><span>Lus</span></label><label><input type="radio" name="kind" id="line"><span>Enkele rit</span></label></div>
 <div class="rad"><label class="row" for="rad"><span>Vertrek</span><output id="radO"></output></label><input id="rad" type="range" min="0" max="10" step="1" value="3"></div>
 </section>
-<section id="pro" aria-label="Hoogteprofiel tekenen"><canvas id="prof" role="img" aria-label="Tekenvlak voor je hoogteprofiel"></canvas><div id="pre"></div></section>
+<section id="pro" aria-label="Hoogteprofiel tekenen"><canvas id="prof" role="img" aria-label="Tekenvlak voor je hoogteprofiel"></canvas><p id="tip" hidden>Teken hier je eigen heuvels</p><div id="pre"></div></section>
 <section id="res" aria-live="polite"><div id="alts"></div><h2 id="rt">Teken een hoogteprofiel</h2><p id="rs"></p><p id="rd" class="dim"></p><p id="nums"></p><div class="act" hidden><button id="copy">Kopieer knooppunten</button><button id="gpx" hidden>Bewaar GPX</button></div><a class="plan" id="plan" target="_blank" rel="noopener" hidden>Verder plannen in BRouter</a></section>
 </div>
 <script src="delen.js"></script><script src="match.js"></script><script src="teken.js"></script></body></html>

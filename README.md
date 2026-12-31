@@ -114,6 +114,8 @@ Tochten met `"lijn": true` zijn bekend, maar niet bewegwijzerd en zonder open tr
 
 Twee lagen staan apart, zodat iemand ze kan uitzetten: `planet-gepland.json.gz` (geplande routes, niveau 64) en `planet-ruig.json.gz` (ruige wegen, niveau 128) worden `gepland.json` en `ruig.json`. De andere bestanden weten niets van die lagen. Losse stukken krijgen in hun eigen bestand één sprong naar het net.
 
+`regio.json` houdt plaatsen met dezelfde naam uit elkaar in het zoekveld: de staat in de VS, en elders de regio als een naam in één land vaker voorkomt. `build.mjs` maakt het bestand mee; voor een bestaande build: `node pipeline/regio.mjs <map>`. Regionamen: GeoNames, CC BY 4.0.
+
 De kaart opent op een willekeurige plek. De landen die ze overslaat, staan in `AWAY` in `site/app.js`; `test.cjs` vergelijkt die lijst met de reisadviezen in `mooi/routes.json`.
 
 Voor je een nieuwe build online zet: `node test-ver.mjs <map>`. Die kijkt of je met 40.000 km nog de wereld rond raakt, vanuit Gent, Denver, Taipei en Sydney, en of er geen boten of reizen in `streek/` zitten.
