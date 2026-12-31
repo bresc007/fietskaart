@@ -96,3 +96,5 @@ De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.j
 
     python3 pipeline/fetch_named.py --out raw/lines.json
     python3 pipeline/mooi.py --lines raw/lines.json
+
+Voor je een nieuwe build online zet: `node test-ver.mjs <map>`. Die kijkt of je met 40.000 km nog de wereld rond raakt, vanuit Gent, Denver, Taipei en Sydney, en of er geen boten of reizen in `streek/` zitten.
