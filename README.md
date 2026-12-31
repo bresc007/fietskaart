@@ -108,4 +108,8 @@ Ook `npm test` heeft `numpy` en `shapely` nodig (`shapely` komt mee met `geopand
 
 Tochten met `"lijn": true` zijn bekend, maar niet bewegwijzerd en zonder open track. Hun lijn staat in `mooi/lijnen.json`: we legden ze zelf over gewone wegen uit [Overture Maps](https://docs.overturemaps.org/attribution/) (ODbL, gemaakt uit OpenStreetMap), tussen de plaatsen die de bron noemt. Het echte verloop kan dus afwijken. `build.mjs` laat ze meetellen in het bereik, zoals de fietsreizen (uit te zetten met `--zonder-tochten`). Waar het reisadvies negatief is (`"reisadvies": "afgeraden"`) staat er geen lijn. `gezien` zegt of we de pagina van de bron zelf lazen of alleen het zoekresultaat.
 
+Twee lagen staan apart, zodat iemand ze kan uitzetten: `planet-gepland.json.gz` (geplande routes, niveau 64) en `planet-ruig.json.gz` (ruige wegen, niveau 128) worden `gepland.json` en `ruig.json`. De andere bestanden weten niets van die lagen. Losse stukken krijgen in hun eigen bestand één sprong naar het net.
+
+De kaart opent op een willekeurige plek. De landen die ze overslaat, staan in `AWAY` in `site/app.js`; `test.cjs` vergelijkt die lijst met de reisadviezen in `mooi/routes.json`.
+
 Voor je een nieuwe build online zet: `node test-ver.mjs <map>`. Die kijkt of je met 40.000 km nog de wereld rond raakt, vanuit Gent, Denver, Taipei en Sydney, en of er geen boten of reizen in `streek/` zitten.
