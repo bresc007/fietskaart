@@ -55,6 +55,10 @@ Grenzen: hoogtes zijn afgevlakt over zo'n 20 meter, dus korte steile stukken en 
 
 Lange reizen die mensen zelf reden en onder een open licentie deelden, als aparte laag met een link naar de maker en de bron. `python3 pipeline/reizen.py` maakt `site/reizen.json` uit [reizen/bronnen.json](reizen/bronnen.json). Hoe je een reis toevoegt en wanneer dat mag, staat in [reizen/README.md](reizen/README.md).
 
+## Blog
+
+`site/blog.html` toont alle bronnen en links per categorie. De lijst komt uit `site/bronnen.json`, dat `python3 pipeline/bronnen.py` maakt uit `mooi/routes.json` en `pipeline/boten.json`; `pipeline/mooi.py` doet dat vanzelf mee. Publiceer `bronnen.json` dus samen met `mooi.json`. De fietsreizen leest de pagina rechtstreeks uit `reizen.json`. Welke sites als blog of magazine tellen, staat in `BLOGS` in `pipeline/bronnen.py`. Links in `mooi/dode-links.json` gaven op 31 december 2026 een 404 of 410 en blijven weg.
+
 ## Bestanden
 
 - `pipeline/`: routes ophalen en omzetten naar een netwerk (`net.json`, `routes.json`, `places.json`, `land.json`, `meta.json`)
@@ -92,3 +96,5 @@ De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.j
 
     python3 pipeline/fetch_named.py --out raw/lines.json
     python3 pipeline/mooi.py --lines raw/lines.json
+
+Voor je een nieuwe build online zet: `node test-ver.mjs <map>`. Die kijkt of je met 40.000 km nog de wereld rond raakt, vanuit Gent, Denver, Taipei en Sydney, en of er geen boten of reizen in `streek/` zitten.

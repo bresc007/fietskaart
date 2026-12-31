@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Shared by both tabs: the feedback panel, and a link that hands a ride to an open source route planner.
+// Shared by all tabs: the feedback panel, and a link that hands a ride to an open source route planner.
 {
 const REPO = 'https://github.com/bresc007/fietskaart', PLANNER = 'https://brouter.de/brouter-web/';
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -14,6 +14,7 @@ window.Delen = {
 document.head.append(el('style', { textContent: `
 nav #fb{margin-left:auto;border:0;background:none;padding:9px 10px 6px;color:var(--soft);text-decoration:underline;text-underline-offset:3px;font:inherit;cursor:pointer}
 @media(max-width:720px){nav #fb{font-size:15px}}
+@media(max-width:430px){nav{gap:0!important;padding:0 2px!important}nav a,nav #fb{font-size:14px!important;padding-left:6px!important;padding-right:6px!important;white-space:nowrap}}
 #fbd{width:min(440px,calc(100% - 24px));border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:16px}
 #fbd::backdrop{background:rgb(0 0 0/.45)}#fbd h2{font-size:22px;line-height:1.1;margin:0 40px 6px 0}#fbd p{margin:0 0 10px;font-size:15px}
 #fbd textarea{display:block;width:100%;height:120px;resize:vertical;border:1px solid var(--soft);background:var(--bg);color:inherit;font:inherit;padding:8px 10px;margin-bottom:10px}
