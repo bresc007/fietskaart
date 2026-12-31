@@ -8,7 +8,7 @@
   const decode = s => { const o = []; let i = 0, y = 0, x = 0; const n = () => { let r = 0, b, k = 0; do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << k; k += 5; } while (b >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { y += n(); x += n(); o.push(Engine.mx(x / 1e4), Engine.my(y / 1e4)); } return o; };
   const link = (text, u) => /^https?:\/\//.test(u || '') ? el('a', text, { href: u, target: '_blank', rel: 'noopener' }) : null; // the data comes from outside: only ever link to a web page
   const bounds = ps => { const b = [1, 1, 0, 0]; for (const p of ps) for (let i = 0; i < p.length; i += 2) { b[0] = Math.min(b[0], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[2] = Math.max(b[2], p[i]); b[3] = Math.max(b[3], p[i + 1]); } return b; };
-  const of = r => (r.osm || []).flatMap(i => lines[i].ps);
+  const ids = r => r.osm ? r.osm.map(String) : r.lijn ? [r.lijn] : [], of = r => ids(r).flatMap(i => lines[i].ps); // a line from OpenStreetMap, or one of our own
   function start() {
     const nets = document.querySelectorAll('#opts .nets'); if (!window.Kaart || !nets.length) return;
     box = el('div', '', { id: 'mooi' }); [...nets].at(-1).after(box); document.head.append(el('style', css)); document.getElementById('reizen')?.addEventListener('click', () => { if (open) { close(); Kaart.redraw(); } }); Kaart.layers.push({ draw, tap });
@@ -29,7 +29,7 @@
   const zoom = ps => { if (ps.length) Kaart.frame?.(bounds(ps)); };
   function choose() {
     close(); const rs = all.filter(r => r.land === pick.value).sort((a, b) => (a.regio || '').localeCompare(b.regio || '', 'nl'));
-    list.replaceChildren(...rs.map(r => el('button', (r.regio ? r.regio + ': ' : '') + r.naam + (r.km ? `, ${nf.format(Math.round(r.km))} km` : '') + (r.osm ? '' : ' (nog geen lijn)'), { type: 'button', onclick: () => { show(r); zoom(of(r)); Kaart.redraw(); } }))); Kaart.redraw();
+    list.replaceChildren(...rs.map(r => el('button', (r.regio ? r.regio + ': ' : '') + r.naam + (r.km ? `, ${nf.format(Math.round(r.km))} km` : '') + (ids(r).length ? '' : ' (nog geen lijn)'), { type: 'button', onclick: () => { show(r); zoom(of(r)); Kaart.redraw(); } }))); Kaart.redraw();
   }
   const KIND = { bewegwijzerd: 'Bewegwijzerde route', spoorwegpad: 'Pad op een oude spoorlijn', bikepacking: 'Bikepackingroute', klassieker: 'Bekende fietstocht, niet bewegwijzerd' };
   function show(r) {
@@ -37,22 +37,22 @@
     card ||= document.body.appendChild(el('section', '', { id: 'mooiekaart' })); card.hidden = false;
     const shut = el('button', '×', { type: 'button', onclick: () => { close(); Kaart.redraw(); } }); shut.setAttribute('aria-label', 'Sluiten');
     const p = t => t && el('p', t), links = el('p'); for (const a of [link('Naar de route', r.web), r.gpx !== r.web && link('GPX', r.gpx), r.osm && link('In OpenStreetMap', 'https://www.openstreetmap.org/relation/' + r.osm[0])]) if (a) links.append(a);
-    card.replaceChildren(...[shut, el('h2', r.naam), r.naam_lokaal && r.naam_lokaal !== r.naam && p(r.naam_lokaal), p([land.of(r.land) + (r.regio ? `, ${r.regio}` : ''), r.km && `${nf.format(Math.round(r.km))} km`, KIND[r.soort], r.ondergrond].filter(Boolean).join(' · ')), p(r.van_naar), p(r.waarom), r.let_op && p('Let op: ' + r.let_op),
-      p(!r.osm ? 'Deze route staat nog niet als lijn in OpenStreetMap. Op de site van de route vind je meer.' : r.deel ? 'De lijn toont maar een deel van de route: de rest staat nog niet in OpenStreetMap.' : ''), links].filter(Boolean));
+    card.replaceChildren(...[shut, el('h2', r.naam), r.naam_lokaal && r.naam_lokaal !== r.naam && p(r.naam_lokaal), p([land.of(r.land) + (r.regio ? `, ${r.regio}` : ''), r.km && `${nf.format(Math.round(r.km))} km`, KIND[r.soort], r.ondergrond].filter(Boolean).join(' · ')), p(r.van_naar), p(r.waarom), r.let_op && p('Let op: ' + r.let_op), r.reisadvies && p(r.reisadvies === 'afgeraden' ? 'Het reisadvies voor dit gebied is negatief. Daarom staat er geen lijn.' : 'Voor een deel van dit gebied is het reisadvies negatief. Lees het voor je vertrekt.'),
+      p(r.lijn ? 'Niet bewegwijzerd. We tekenden de lijn zelf over gewone wegen tussen de plaatsen uit de bron, dus het echte verloop kan afwijken.' : r.reisadvies === 'afgeraden' ? '' : !r.osm ? 'Deze route heeft nog geen lijn. Op de site van de route vind je meer.' : r.deel ? 'De lijn toont maar een deel van de route: de rest staat nog niet in OpenStreetMap.' : ''), links].filter(Boolean));
   }
   function close() { open = null; if (card) card.hidden = true; }
   function trace(cx, p, { sx, sy }) { let X = 0, Y = 0; for (let i = 0; i < p.length; i += 2) { const x = sx(p[i]), y = sy(p[i + 1]); if (!i || Math.abs(p[i] - p[i - 2]) > .5) cx.moveTo(x, y); else if (Math.abs(x - X) + Math.abs(y - Y) > 1.5 || i === p.length - 2) cx.lineTo(x, y); else continue; X = x; Y = y; } }
   const seen = (b, m) => m.sx(b[2]) > 0 && m.sx(b[0]) < m.W && m.sy(b[3]) > 0 && m.sy(b[1]) < m.H;
   function draw(cx, map) {
     if (!on) return; const lw = Math.max(1.2, Math.min(4, 1.7 + Math.log2(map.k / 9000) * .4)), st = getComputedStyle(tick), ink = st.accentColor, edge = st.getPropertyValue('outline-color'); cx.save(); cx.lineJoin = 'round';
-    const top = new Set((open?.osm || []).map(String)), vis = Object.entries(lines).filter(([, l]) => seen(l.b, map));
+    const top = new Set(open ? ids(open) : []), vis = Object.entries(lines).filter(([, l]) => seen(l.b, map));
     for (const wide of [false, true]) { cx.beginPath(); for (const [i, l] of vis) if (top.has(i) === wide) for (const p of l.ps) trace(cx, p, map); const w = lw * (wide ? 2.2 : 1); cx.strokeStyle = edge; cx.lineWidth = w + 2.5; cx.stroke(); cx.strokeStyle = ink; cx.lineWidth = w; cx.stroke(); } // dark ink with a light edge
     cx.restore();
   }
   function tap(x, y, map) { // true when the tap was on a route
     let hit = null, best = 10; if (on) for (const [i, l] of Object.entries(lines)) if (seen(l.b, map)) for (const p of l.ps) for (let k = 2; k < p.length; k += 2) {
       if (Math.abs(p[k] - p[k - 2]) > .5) continue; const a = map.sx(p[k - 2]) - x, b = map.sy(p[k - 1]) - y, c = map.sx(p[k]) - x - a, d = map.sy(p[k + 1]) - y - b, t = Math.max(0, Math.min(1, -(a * c + b * d) / (c * c + d * d || 1))), q = Math.hypot(a + t * c, b + t * d); if (q < best) { best = q; hit = i; } }
-    const r = hit && (all.find(r => r.land === pick.value && r.osm?.includes(+hit)) || all.find(r => r.osm?.includes(+hit))); if (r) show(r); else close(); return !!r;
+    const r = hit && (all.find(r => r.land === pick.value && ids(r).includes(hit)) || all.find(r => ids(r).includes(hit))); if (r) show(r); else close(); return !!r;
   }
   start();
 })();

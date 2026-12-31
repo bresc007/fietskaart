@@ -97,4 +97,6 @@ De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.j
     python3 pipeline/fetch_named.py --out raw/lines.json
     python3 pipeline/mooi.py --lines raw/lines.json
 
+Tochten met `"lijn": true` zijn bekend, maar niet bewegwijzerd en zonder open track. Hun lijn staat in `mooi/lijnen.json`: we legden ze zelf over gewone wegen uit [Overture Maps](https://docs.overturemaps.org/attribution/) (ODbL, gemaakt uit OpenStreetMap), tussen de plaatsen die de bron noemt. Het echte verloop kan dus afwijken. `build.mjs` laat ze meetellen in het bereik, zoals de fietsreizen (uit te zetten met `--zonder-tochten`). Waar het reisadvies negatief is (`"reisadvies": "afgeraden"`) staat er geen lijn. `gezien` zegt of we de pagina van de bron zelf lazen of alleen het zoekresultaat.
+
 Voor je een nieuwe build online zet: `node test-ver.mjs <map>`. Die kijkt of je met 40.000 km nog de wereld rond raakt, vanuit Gent, Denver, Taipei en Sydney, en of er geen boten of reizen in `streek/` zitten.
