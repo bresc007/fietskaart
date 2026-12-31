@@ -27,6 +27,8 @@ Deze map is publiek. Zet in `verberg` dus geen exact adres, maar een punt op een
 
 Voor `.fit`-bestanden is `pip install fitdecode` nodig.
 
+Staat de lijn alleen in een webkaart (`.html`), geef dan bij het spoor ook `groep` op: de naam van de laag in een leaflet-kaart uit R, of het land in een lijst `tracks`. Neem alleen de groep die gefietst is.
+
 ## Reizen zonder licentie
 
 Voor de proefversie kunnen ook reizen mee die de maker zelf publiek deelde, maar zonder licentie. Ze horen niet in deze repository, want de licenties hier zouden ten onrechte zeggen dat iedereen ze mag hergebruiken. Zet ze in een eigen lijst met `licentie` op `geen` en geef die mee:

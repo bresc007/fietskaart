@@ -2,7 +2,7 @@
   "name": "fietskaart",
   "private": true,
   "scripts": {
-    "test": "node test.cjs && node test-match.cjs && node test-landen.mjs && python3 test_reizen.py"
+    "test": "node test.cjs && node test-match.cjs && node test-landen.mjs && node test-build.mjs && python3 test_reizen.py"
   },
   "dependencies": {
     "all-the-cities": "3.1.0",

@@ -82,6 +82,29 @@ def read_geojson(raw):
     return out
 
 
+def read_html(raw, group):
+    """Returns the lines of one group out of a web map: leaflet's addPolylines (saved from R), or a "tracks" list with a country."""
+    text, out = raw.decode('utf-8', 'replace'), []
+    for m in re.finditer(r'<script type="application/json"[^>]*>(.*?)</script>', text, re.S):
+        for call in json.loads(m[1]).get('x', {}).get('calls', []):
+            a = call['args']
+            if call['method'] == 'addPolylines' and a[2] == group:
+                stack = list(a[0])
+                while stack:
+                    q = stack.pop(0)
+                    if isinstance(q, dict):
+                        out.append([(y, x, None) for y, x in zip(q['lat'], q['lng'])])
+                    else:
+                        stack[:0] = q
+    for m in re.finditer(r'"tracks":\s*(?=\[)', text):
+        for t in json.JSONDecoder().raw_decode(text, m.end())[0]:
+            if t['country'] == group:
+                out.append([(p[1], p[0], None) for p in t['coords']])
+    if not out:
+        raise ValueError(f'geen lijnen in groep {group!r}')
+    return out
+
+
 def stamp(t):
     try:
         d = datetime.fromisoformat(t.strip().replace('Z', '+00:00'))
@@ -130,10 +153,10 @@ def clean(pts, gap):
 
 
 def read(job):
-    path, vehicle, gap = job
+    path, vehicle, gap, group = job
     path = Path(path)
     kind = path.suffix.lower()
-    segs = read_fit(path) if kind == '.fit' else (read_geojson if kind == '.geojson' else read_gpx)(path.read_bytes())
+    segs = read_fit(path) if kind == '.fit' else read_html(path.read_bytes(), group) if kind == '.html' else (read_geojson if kind == '.geojson' else read_gpx)(path.read_bytes())
     return [(vehicle, p) for s in segs for p in clean(s, gap)]
 
 
@@ -248,7 +271,7 @@ def fetch(j, raw):
     for f, _ in files:
         if not f.exists():
             sys.exit(f"{j['id']}: zet het bestand in {f}")
-    return [(str(f), s['vervoer'], s.get('gat_km', j.get('gat_km', 5))) for f, s in files]
+    return [(str(f), s['vervoer'], s.get('gat_km', j.get('gat_km', 5)), s.get('groep')) for f, s in files]
 
 
 def build(j, raw, pool):
