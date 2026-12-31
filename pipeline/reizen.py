@@ -14,6 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent.parent
 LICENCES = {
@@ -79,6 +80,18 @@ def read_geojson(raw):
         g = f.get('geometry') or {}
         for line in {'LineString': lambda c: [c], 'MultiLineString': lambda c: c}.get(g.get('type'), lambda c: [])(g.get('coordinates')):
             out.append([(p[1], p[0], None) for p in line])
+    return out
+
+
+def read_kml(raw, group=None):
+    if re.search(rb'<!(DOCTYPE|ENTITY)', raw, re.I):
+        raise ValueError('KML met een DOCTYPE of ENTITY wordt geweigerd')
+    name, out = lambda e: e.tag.rsplit('}', 1)[-1], []
+    for mark in (e for e in ET.fromstring(raw).iter() if name(e) == 'Placemark'):
+        if group and group != next((c.text for c in mark if name(c) == 'name'), None):
+            continue
+        for line in (e for e in mark.iter() if name(e) == 'LineString'):
+            out.append([(float(p.split(',')[1]), float(p.split(',')[0]), None) for c in line if name(c) == 'coordinates' for p in (c.text or '').split()])
     return out
 
 
@@ -156,7 +169,7 @@ def read(job):
     path, vehicle, gap, group = job
     path = Path(path)
     kind = path.suffix.lower()
-    segs = read_fit(path) if kind == '.fit' else read_html(path.read_bytes(), group) if kind == '.html' else (read_geojson if kind == '.geojson' else read_gpx)(path.read_bytes())
+    segs = read_fit(path) if kind == '.fit' else read_html(path.read_bytes(), group) if kind == '.html' else read_kml(path.read_bytes(), group) if kind == '.kml' else (read_geojson if kind == '.geojson' else read_gpx)(path.read_bytes())
     return [(vehicle, p) for s in segs for p in clean(s, gap)]
 
 
@@ -243,7 +256,7 @@ def encode(pts):
 
 
 def fetch(j, raw):
-    """Gets the listed files out of a git repository, at a fixed commit, or expects them in raw/reizen/<id>/."""
+    """Gets the listed files out of a git repository, at a fixed commit, downloads the ones with a url, or expects them in raw/reizen/<id>/."""
     if not re.fullmatch(r'[a-z0-9-]+', j['id']):
         sys.exit(f"ongeldige id: {j['id']}")
     base = raw / j['id']
@@ -268,7 +281,10 @@ def fetch(j, raw):
         git('config', 'remote.origin.promisor', 'true')
         for f, s in files:
             f.write_bytes(git('show', f"{j['commit']}:{s['pad']}"))
-    for f, _ in files:
+    for f, s in files:
+        if not f.exists() and s.get('url', '').startswith('https://'):
+            with urlopen(s['url'], timeout=60) as q:
+                f.write_bytes(q.read())
         if not f.exists():
             sys.exit(f"{j['id']}: zet het bestand in {f}")
     return [(str(f), s['vervoer'], s.get('gat_km', j.get('gat_km', 5)), s.get('groep')) for f, s in files]
@@ -291,6 +307,8 @@ def build(j, raw, pool):
         legs.append([vehicle, round(m), encode(simplify(pts))])
     out = {k: j[k] for k in ('id', 'titel', 'maker', 'website', 'bron', 'licentie', 'jaar')}
     out |= {'licentieUrl': LICENCES.get(j['licentie']) or (j['bewijs'] if j['licentie'] == 'MIT' else None), 'km': round(dist.get('fiets', 0) / 1000), 'delen': legs}
+    if j.get('voorbehoud'):  # the site says all rights reserved: the map says so too
+        out['voorbehoud'] = True
     return out, {k: round(v / 1000) for k, v in dist.items()}
 
 

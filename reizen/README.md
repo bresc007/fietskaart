@@ -27,6 +27,8 @@ Deze map is publiek. Zet in `verberg` dus geen exact adres, maar een punt op een
 
 Voor `.fit`-bestanden is `pip install fitdecode` nodig.
 
+Biedt de maker een bestand buiten git aan, zet dan bij het spoor `url` (https) en in `pad` een bestandsnaam. Een `.kml`, zoals uit Google My Maps, mag ook.
+
 Staat de lijn alleen in een webkaart (`.html`), geef dan bij het spoor ook `groep` op: de naam van de laag in een leaflet-kaart uit R, of het land in een lijst `tracks`. Neem alleen de groep die gefietst is.
 
 ## Reizen zonder licentie
