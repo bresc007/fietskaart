@@ -63,7 +63,13 @@ function ports() {
   if (harbourOf === G) return harbours; harbourOf = G; const m = new Map(); G.E.forEach((e, i) => { if (e.f !== 7) return; for (const [name, la, lo] of [routes[e.r[0]][4].van, routes[e.r[0]][4].naar]) { const x = Engine.mx(lo), y = Engine.my(la), t = Math.hypot(e.p[0] - x, e.p[1] - y) < Math.hypot(e.p.at(-2) - x, e.p.at(-1) - y) ? 0 : 1; if (!m.has(name) && !town([x, y], .0004)) m.set(name, { name, x, y, e: i, t }); } });
   return harbours = [...m.values()];
 }
-function calc() { Engine.sail(G, sailing, S.speed, S.hours); for (const p of places) p.d = Infinity; if (start) { R = Engine.reach(G, start, mask()); for (const p of places) { p.d = Engine.dist(G, R, p.e, p.t); p.b = Engine.sailed(G, R, p.e, p.t); } span = Engine.span(G, R); } else R = span = null; if (trip && trip.at) openTrip(trip.at, trip.given); summary(); draw(); }
+let hub = {}; // a spot on the main network, to see whether the start hangs on to it
+function reach() { // from the start; a start on a loose piece gets one jump to the main network
+  const mk = mask(); R = Engine.reach(G, start, mk); if (!(mk & 8)) return;
+  if (hub.G !== G || hub.mk !== mk) hub = { G, mk, at: Engine.nearest(G, Engine.mx(3.7174), Engine.my(51.0543), .01, mk & ~32) }; if (!hub.at || R.D[G.E[hub.at.e].u] < Infinity) return;
+  const bare = G; G = Engine.tie(G, R, Engine.reach(G, hub.at, mk)); if (G !== bare) { G.bare = bare; R = Engine.reach(G, start, mk); }
+}
+function calc() { G = G.bare || G; Engine.sail(G, sailing, S.speed, S.hours); for (const p of places) p.d = Infinity; if (start) { reach(); for (const p of places) { p.d = Engine.dist(G, R, p.e, p.t); p.b = Engine.sailed(G, R, p.e, p.t); } span = Engine.span(G, R); } else R = span = null; if (trip && trip.at) openTrip(trip.at, trip.given); summary(); draw(); }
 function legend() { // which days each colour stands for
   $('days').replaceChildren(...C.lim.map((z, i) => { const e = document.createElement('li'), a = i ? C.lim[i - 1] + 1 : 1; e.style.borderColor = `var(--d${i + 1})`; e.textContent = (i ? '' : 'dag ') + (z > a ? `${a}–${z}` : a); return e; }));
 }

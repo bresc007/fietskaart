@@ -30,4 +30,10 @@ near(E.reach(J, { e: 0, t: .4 }, 15).D[5], 91000); assert.equal(E.reach(J, { e: 
   assert.equal(Q.E[4], G.E[4]); near(on.D[11], 26000 + 15000); assert.equal(E.reach(Q, { e: 0, t: .4 }, 7).D[11], Infinity);
   const s = E.span(Q, on); Q.E.forEach((e, i) => { const p = E.pieces(Q, on, i, Infinity); if (!p.length) return assert.equal(s.lo[i], Infinity); near(s.lo[i], Math.min(...p.map(x => x[2]))); near(s.hi[i], Math.max(...p.map(x => x[3]))); });
 }
+// a start on the island gets one jump to the closest spot of the main network, and nothing else moves
+{
+  const I = E.build([[7, 8, 7000, 32, 0, [3], pl([[50.1, 5.2], [50.1, 5.3]])]], G), on = E.reach(I, { e: I.E.length - 1, t: 1 }, 47), H = E.reach(I, { e: 0, t: 0 }, 47), T = E.tie(I, on, H), j = T.E.at(-1);
+  assert.equal(T.E.length, I.E.length + 1); assert.equal(j.u, 7); assert.equal(j.v, 2); assert(Math.abs(j.len - 7140) < 60, 'jump of ' + j.len);
+  near(E.reach(T, { e: I.E.length - 1, t: 1 }, 47).D[1], 7000 + j.len + 10000); assert.equal(E.reach(T, { e: I.E.length - 1, t: 1 }, 39).D[1], Infinity); // jumps off
+}
 console.log('engine ok');

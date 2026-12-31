@@ -31,6 +31,15 @@ const Engine = (() => {
     while (hd.length) { const [d, x] = pop(); if (d > D[x]) continue; for (let k = G.head[x]; k < G.head[x + 1]; k++) { const i = G.list[k], q = G.E[i]; if (!open(q, mask)) continue; const y = q.u === x ? q.v : q.u, nd = d + q.len; if (nd < D[y]) { D[y] = nd; B[y] = B[x] + (boat(q) ? q.len : 0); via[y] = i; push(nd, y); } } }
     return { D, via, B, s, mask };
   }
+  // A start on a loose piece: the network with one straight jump on top, from that piece to the closest spot of the main network.
+  // R is the reach from the start, H the reach from a spot on the main network.
+  function tie(G, R, H) {
+    const at = i => { const e = G.E[i >> 1], p = e.p; return i & 1 ? [p[p.length - 2], p[p.length - 1]] : [p[0], p[1]]; }, node = i => i & 1 ? G.E[i >> 1].v : G.E[i >> 1].u;
+    const closest = (x, y, D) => { let b = -1, s = Infinity; for (let i = 0; i < 2 * G.E.length; i++) { if (D[node(i)] === Infinity) continue; const [a, o] = at(i), d = (a - x) ** 2 + (o - y) ** 2; if (d < s) { s = d; b = i; } } return b; };
+    let [x, y] = point(G.E[R.s.e], R.s.t), u = -1, v = -1; for (let k = 0; k < 3; k++) { v = closest(x, y, H.D); if (v < 0) return G; u = closest(...at(v), R.D); [x, y] = at(u); }
+    const p = Float64Array.from([...at(u), ...at(v)]), k = 1 / Math.cosh(Math.PI * (1 - p[1] - p[3])), m = Math.max(1, Math.hypot(p[2] - p[0], p[3] - p[1]) * k * 40075016.7);
+    return join(G, [{ u: node(u), v: node(v), len: m, m, lv: 8, f: 3, r: [], p, c: Float64Array.of(0, 1), box: [Math.min(p[0], p[2]), Math.min(p[1], p[3]), Math.max(p[0], p[2]), Math.max(p[1], p[3])] }]);
+  }
   // Distance to a point t (0..1) along edge i.
   function dist(G, R, i, t) { const e = G.E[i]; let d = open(e, R.mask) ? Math.min(R.D[e.u] + t * e.len, R.D[e.v] + (1 - t) * e.len) : Infinity; if (i === R.s.e) d = Math.min(d, Math.abs(t - R.s.t) * e.len); return d; }
   // The part of that distance spent on boats, for a point on an edge that is ridden.
@@ -57,6 +66,6 @@ const Engine = (() => {
   function point(e, t) { let k = 1; while (k < e.c.length - 1 && e.c[k] < t) k++; const a = e.c[k - 1], b = e.c[k], f = b > a ? (t - a) / (b - a) : 0; return [e.p[2 * k - 2] + (e.p[2 * k] - e.p[2 * k - 2]) * f, e.p[2 * k - 1] + (e.p[2 * k + 1] - e.p[2 * k - 1]) * f]; }
   function nearest(G, x, y, max, mask, R) { let b = null; for (let i = 0; i < G.E.length; i++) { const e = G.E[i], q = e.box; if (e.f || !open(e, mask) || x < q[0] - max || x > q[2] + max || y < q[1] - max || y > q[3] + max || (R && R.D[e.u] === Infinity && i !== R.s.e)) continue;
       for (let k = 2; k < e.p.length; k += 2) { const ax = e.p[k - 2], ay = e.p[k - 1], bx = e.p[k] - ax, by = e.p[k + 1] - ay, L = bx * bx + by * by, f = L ? Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / L)) : 0, d = Math.hypot(x - ax - f * bx, y - ay - f * by); if (d < max) { max = d; b = { e: i, t: e.c[k / 2 - 1] + (e.c[k / 2] - e.c[k / 2 - 1]) * f }; } } } return b; }
-  return { build, parse, join, span, sail, sailed, boat, reach, dist, pieces, path, point, nearest, mx, my, unmy };
+  return { build, parse, join, span, sail, sailed, boat, reach, tie, dist, pieces, path, point, nearest, mx, my, unmy };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
