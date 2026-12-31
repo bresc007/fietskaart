@@ -101,7 +101,7 @@ Ook `npm test` heeft `numpy` en `shapely` nodig (`shapely` komt mee met `geopand
 
 ## Mooie routes per land
 
-`mooi/routes.json` is een met zorg gekozen lijst van goede fietsroutes per land, en per staat of regio voor grote landen. Elke route verwijst naar haar eigen site. De teksten komen uit zoekresultaten van 30 december 2026 (`gezien` zegt hoe), dus een verbetering of aanvulling via een issue of pull request is welkom. `osm` zijn de relaties in OpenStreetMap die de lijn leveren. Zo maak je de laag opnieuw:
+`mooi/routes.json` is een met zorg gekozen lijst van goede fietsroutes per land, en per staat of regio voor grote landen. Elke route verwijst naar haar eigen site. De teksten zijn op 31 december 2026 nagelezen bij de bron. Waar dat niet lukte, staat bij `gezien` "zoekresultaat" en zegt de kaart dat de beschrijving niet bij de bron is nagekeken. Een verbetering of aanvulling via een issue of pull request is welkom. `osm` zijn de relaties in OpenStreetMap die de lijn leveren. Zo maak je de laag opnieuw:
 
     python3 pipeline/fetch_named.py --out raw/lines.json
     python3 pipeline/mooi.py --lines raw/lines.json
