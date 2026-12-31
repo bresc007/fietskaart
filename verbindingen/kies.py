@@ -19,6 +19,8 @@ def hard(o,s):
 N=0; last=0
 def trace(line): # share of the line with a public GPS trace at cycling speed, and with any trace
     global N,last
+    if NET_SPOREN is not None: # the archive on disk: no requests at all
+        a=np.array(line); d=np.append(0,np.cumsum(np.hypot(np.diff(a[:,0])*math.cos(math.radians(a[0,1])),np.diff(a[:,1]))*111320)); s=np.arange(0,d[-1]+1,50); v=float(zoek.sporen(np.interp(s,d,a[:,0]),np.interp(s,d,a[:,1])).mean()); return v,v
     k=math.cos(math.radians(line[0][1])); L=shapely.LineString([(x*k,y) for x,y in line]); n=max(1,round(L.length*111.32/4)); pts=[]; cyc=[]; some=range(n) if n<=5 else [int((k+.5)*n/5) for k in range(5)]; seen=[]
     for i in some:
         q=shapely.ops.substring(L,i/n,(i+1)/n,True) if n>1 else L; b=q.bounds; seen.append(q); bb=','.join(f'{v:.4f}' for v in(b[0]/k-.001,b[1]-.0007,b[2]/k+.001,b[3]+.0007)); f=f'{D}gps/{bb}.json'
@@ -47,7 +49,8 @@ def trace(line): # share of the line with a public GPS trace at cycling speed, a
     s=shapely.points([q.interpolate(a).coords[0] for q in seen for a in np.arange(0,max(q.length,1e-9),100/111320)])
     cov=lambda P:float(np.mean(shapely.dwithin(s,shapely.MultiPoint(P),35/111320))) if P else 0.
     return cov(cyc),cov(pts)
-import shapely.ops
+import shapely.ops, zoek
+NET_SPOREN=zoek.SP
 towns=[(float(r[3]),float(r[2]),r[0],float(r[4] or 0)) for r in csv.reader(open(D+'plaatsen.tsv'),delimiter='\t',quoting=csv.QUOTE_NONE) if len(r)>4]; TT=STRtree(shapely.points([(t[0],t[1]) for t in towns]))
 def town(x,y,no=None):
     b=None
@@ -63,7 +66,7 @@ def hooks(j,o):
         k=math.cos(math.radians(y)); L=[shapely.LineString([(X*k,Y) for X,Y in l]) for l in NET.lines(c,(x-.01/k,y-.01,x+.01/k,y+.01),n)]; d=min([111320*shapely.distance(shapely.Point(x*k,y),l) for l in L]+[111320*math.hypot((x-p[1])*k,y-p[0])]); r.append(d)
     return max(r)
 def main():
-    global NET; import zoek; NET=zoek.Net()
+    global NET; NET=zoek.Net()
     R=[json.load(open(f)) for f in glob.glob(sys.argv[1]+'/*.json')]; why=C.Counter(); L=[]
     for j in R:
         if j.get('fout'): why[j['fout']]+=1; continue
@@ -78,7 +81,7 @@ def main():
         for s,o in ok:
             if s<ok[0][0]-12: continue
             p=parts(o); t=None
-            if not past(o,p) and past(o,{**p,'fietsers':1}) and not(best and best[0]): # only where traces decide
+            if NET_SPOREN is not None or (not past(o,p) and past(o,{**p,'fietsers':1}) and not(best and best[0])): # requests only where traces decide
                 t=trace(o['line']); p=parts(o,t and t[0]*1.+.4*max(0,t[1]-t[0])) if t else p
             q=(past(o,p),score(p),o,p,t)
             if best is None or q[:2]>best[:2]: best=q

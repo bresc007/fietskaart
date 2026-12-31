@@ -8,6 +8,15 @@ from scipy.sparse import csr_matrix; from scipy.sparse.csgraph import dijkstra
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 D=os.path.join(os.environ.get('WERK','/tmp/werk'),''); IDX=pickle.load(open(D+'index.pickle','rb')); BB={k:np.array([x[2:6] for x in v]) for k,v in IDX.items()}; S=None; pa.set_memory_pool(pa.system_memory_pool()); NET=None
 _z=np.load(D+'fietsroute-wegen.npz'); RK,RV=_z['k'],_z['v']
+SP,SQ=[np.load(D+f,mmap_mode='r') if os.path.exists(D+f) else None for f in('sporen.npy','sporen-zeker.npy')] # squares crossed by bike, from sporen.c, sorted; the second list says which are sure (tagged as cycling, or two different tracks)
+def sporen(lo,la,near=30):
+    """Per point: did a public GPS trace of a cyclist pass within about 30 m? 1 sure, .5 one trace without a label, 0 none."""
+    lo,la=np.asarray(lo,float),np.asarray(la,float); o=np.zeros(len(lo))
+    if SP is None or not len(lo): return o
+    dy=near/111320; dx=dy/np.maximum(.1,np.cos(np.radians(la)))
+    for a in(-1,0,1):
+        for b in(-1,0,1): k=(((la+a*dy+90)*2000).astype(np.uint64)<<np.uint64(20))|((lo+b*dx+180)*2000).astype(np.uint64); i=np.minimum(np.searchsorted(SP,k),len(SP)-1); o=np.maximum(o,(SP[i]==k)*(.5+.5*SQ[i]))
+    return o
 def route(w): i=np.searchsorted(RK,w); return int(RV[i]) if i<len(RK) and RK[i]==w else 0
 def fsys():
     global S
@@ -139,9 +148,10 @@ def graph(box,tracks,veer=0,groot=0):
     M,ix,res=F['dem'].result(); r=max(3,int(1000/res)); from scipy.ndimage import maximum_filter,minimum_filter; st=max(1,r//4); Ms=M[::st,::st]; h=maximum_filter(Ms,2*(r//st)+1)-minimum_filter(Ms,2*(r//st)+1); iy,jx=ix(P[:,0],P[:,1]); relief=np.clip((h[np.minimum(iy//st,h.shape[0]-1),np.minimum(jx//st,h.shape[1]-1)]-40)/310,0,1)
     b=np.clip(.12+.38*water+.24*nat+.2*prot+.32*relief+.16*special+.12*vine-.14*built-.45*ind-.35*busy,0,1)
     ridden=near(np.array(tracks,object),70) if len(tracks) else np.zeros(m,bool)
-    cost=cost*(1.4-.7*b)*np.where(ridden,.78,1)
+    gps=np.zeros(m); gps[keep]=sporen(P[keep,0],P[keep,1])
+    cost=cost*(1.4-.7*b)*np.where(ridden,.78,1-.2*gps)
     iy,jx=ix(nx[:,0],nx[:,1]); 
-    return dict(u=u,v=v,ln=ln,cost=cost,ok=ok,nx=nx,sg=sg,a0=at[k],a1=at[k+1],xy=xy,start=start,cum=cum,L=L,cls=cls,quiet=quiet,surf=surf,lvl=lvl,prim=prim,des=des,cyc=np.array([cls[q]=='cycleway' for q in sg]),beauty=b,ridden=ridden,built=built,ind=ind,water=water,nat=nat,prot=prot,relief=relief,special=special,vine=vine,kx=kx,M=M,ix=ix)
+    return dict(u=u,v=v,ln=ln,cost=cost,ok=ok,nx=nx,sg=sg,a0=at[k],a1=at[k+1],xy=xy,start=start,cum=cum,L=L,cls=cls,quiet=quiet,surf=surf,lvl=lvl,prim=prim,des=des,cyc=np.array([cls[q]=='cycleway' for q in sg]),beauty=b,ridden=ridden,gps=gps,built=built,ind=ind,water=water,nat=nat,prot=prot,relief=relief,special=special,vine=vine,kx=kx,M=M,ix=ix)
 def ends(g,lines,dist=90): # road nodes beside these network lines
     if not len(lines): return np.array([],int)
     gg=shapely.transform(np.array(lines,object),lambda c:c*[g['kx'],1]); deg=np.zeros(len(g['nx']),bool); deg[g['u'][g['ok']]]=deg[g['v'][g['ok']]]=True; c=np.flatnonzero(deg); return c[np.unique(STRtree(gg).query(shapely.points(g['nx'][c]*[g['kx'],1]),predicate='dwithin',distance=dist/111320)[0])]
@@ -176,7 +186,7 @@ def do(job):
         if not len(a) or not len(b): return {**job,'fout':'geen weg bij het netwerk'}
         out=[]; cost=g['cost'].copy(); plan=[(cost,b,0)]*3
         if job.get('breed'): # more ways to look at the same roads: where cyclists ride, as quiet as can be, the finest views; also towards any other piece of the network
-            e=ends(g,clip(NET.lines(job['A'],box,1))); e=np.setdiff1d(e,a); sign=(g['lvl']>0)|g['ridden']|g['cyc']|g['des']; P=[g['cost']*np.where(sign,.45,1),g['cost']*(1.8-g['quiet']),g['cost']*(1.6-g['beauty'])]; plan=plan[:2]+[(p,b,0) for p in P]+([(p,e,1) for p in [g['cost'],*P]] if len(e) else [])
+            e=ends(g,clip(NET.lines(job['A'],box,1))); e=np.setdiff1d(e,a); sign=(g['lvl']>0)|g['ridden']|(g['gps']>.6)|g['cyc']|g['des']; P=[g['cost']*np.where(sign,.45 if job['breed']<2 else .25,1),g['cost']*(1.8-g['quiet']),g['cost']*(1.6-g['beauty'])]; plan=plan[:2]+[(p,b,0) for p in P]+([(p,e,1) for p in [g['cost'],*P]] if len(e) else [])
         for cost,b,other in plan:
             q=search(g,a,b,cost)
             if not q or not q[1]: continue
