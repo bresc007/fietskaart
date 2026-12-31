@@ -17,6 +17,6 @@ k = known(road); k.add(*z.dense(road + [.01, 0])[:2]); assert z.new_parts(road +
 assert len(z.joined([road[:100], road[99:]])) == 1
 B = json.load(open(root / 'officieel/bronnen.json')); assert len({b['id'] for b in B}) == len(B)
 for b in B:
-    assert b['bron'].startswith('https://') and b['net'] in ('hoofd', 'streek') and '{dag}' in b['vermelding'], b['id']
+    assert b['bron'].startswith('https://') and b['net'] in ('hoofd', 'streek', 'gepland', 'ruig') and '{dag}' in b['vermelding'], b['id']
     assert b.get('uit') or b['licentie_url'].startswith('https://'), b['id'] + ' has no licence link'
 print('officieel ok')

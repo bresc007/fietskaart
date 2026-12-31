@@ -6,7 +6,7 @@
   "uitgever": "European Cyclists' Federation",
   "licentie": "ODbL 1.0",
   "licentie_url": "https://opendatacommons.org/licenses/odbl/1-0/",
-  "vermelding": "Contains information from EuroVelo GPX tracks downloaded from www.EuroVelo.com on {dag}, which is made available here under the Open Database License (ODbL). Sommige delen zijn alleen gepland; dat staat bij de naam.",
+  "vermelding": "Contains information from EuroVelo GPX tracks downloaded from www.EuroVelo.com on {dag}, which is made available here under the Open Database License (ODbL).",
   "bron": "https://en.eurovelo.com/",
   "soort": "eurovelo",
   "url": "https://en.eurovelo.com/route/get-gpx/{}",
@@ -30,12 +30,17 @@
    "19": 135
   },
   "net": "hoofd",
-  "opgehaald": "2026-12-31"
+  "opgehaald": "2026-12-31",
+  "filter": {
+   "plan": [
+    false
+   ]
+  }
  },
  {
   "id": "dk-knooppunten",
   "land": "DK",
-  "naam": "Knooppuntennet Denemarken",
+  "naam": "Knooppuntennet Denemarken, nog zonder bordjes",
   "uitgever": "GeoDanmark (GeoFA) en de Deense gemeenten",
   "licentie": "CC BY 4.0",
   "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
@@ -45,13 +50,14 @@
   "bestand": "dk.json",
   "filter": {
    "planstatus": [
-    "Eksisterende"
+    "Eksisterende",
+    "Planlagt"
    ]
   },
-  "net": "streek",
-  "uit": "Bestaat in de administratie, maar de bordjes hangen er nog niet: Funen begon in maart 2026 en is pas medio 2027 klaar.",
+  "net": "gepland",
   "opgehaald": "2026-12-31",
-  "vermelding": "Bron: GeoDanmark (GeoFA), {dag}."
+  "vermelding": "Bron: GeoDanmark (GeoFA) en de Deense gemeenten, CC BY 4.0, {dag}. Ingekort tot de stukken die ontbraken.",
+  "naamsjabloon": "Knooppuntennet {cvr_navn}, nog zonder bordjes"
  },
  {
   "id": "de-by-fern",
@@ -339,5 +345,117 @@
   "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
   "opgehaald": "2026-12-31",
   "vermelding": "Source: Iowa Department of Transportation, Rail Trails, CC BY 4.0, {dag}. Ingekort tot de stukken die ontbraken."
+ },
+ {
+  "id": "eurovelo-gepland",
+  "land": "EUROPA",
+  "naam": "EuroVelo, geplande delen",
+  "uitgever": "European Cyclists' Federation",
+  "licentie": "ODbL 1.0",
+  "licentie_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "vermelding": "Contains information from EuroVelo GPX tracks downloaded from www.EuroVelo.com on {dag}, which is made available here under the Open Database License (ODbL).",
+  "bron": "https://en.eurovelo.com/",
+  "soort": "eurovelo",
+  "url": "https://en.eurovelo.com/route/get-gpx/{}",
+  "nummers": {
+   "1": 2,
+   "2": 25,
+   "3": 26,
+   "4": 27,
+   "5": 28,
+   "6": 29,
+   "7": 30,
+   "8": 31,
+   "9": 32,
+   "10": 33,
+   "11": 34,
+   "12": 35,
+   "13": 1,
+   "15": 36,
+   "17": 37,
+   "14": 512,
+   "19": 135
+  },
+  "net": "gepland",
+  "opgehaald": "2026-12-31",
+  "filter": {
+   "plan": [
+    true
+   ]
+  }
+ },
+ {
+  "id": "it-puglia-gepland",
+  "land": "IT",
+  "regio": "Puglia",
+  "naam": "Fietsroutes uit het plan van Puglia",
+  "uitgever": "Regione Puglia",
+  "licentie": "CC BY 4.0",
+  "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
+  "soort": "bestand",
+  "net": "gepland",
+  "opgehaald": "2026-12-31",
+  "vermelding": "Fonte: Regione Puglia, proposta di Piano Regionale della Mobilità Ciclistica (dati.puglia.it), {dag}. Ingekort tot de stukken die ontbraken.",
+  "bron": "https://dati.puglia.it/ckan/dataset/tratti-delle-ciclovie-della-proposta-di-piano-regionale-della-mobilita-ciclistica",
+  "url": "https://dati.puglia.it/ckan/dataset/4708ae6d-ecd9-4978-b043-0949d7f2f9df/resource/4510b3d8-a06e-422e-8113-a7e3f6b0430b/download/ciclovie_prmc_dgr_406_2023-esp4326.geojson",
+  "bestand": "puglia.geojson",
+  "naamsjabloon": "{CICLOVIA} (gepland)",
+  "filter": {
+   "STATUS": [
+    "NESSUNA ATTIVITÀ",
+    "PP/SdF",
+    "da ADEGUARE"
+   ]
+  }
+ },
+ {
+  "id": "au-wa-gepland",
+  "land": "AU",
+  "regio": "West-Australië",
+  "naam": "Regional Long-Term Cycle Network",
+  "uitgever": "Department of Transport, Western Australia",
+  "licentie": "CC BY 4.0",
+  "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
+  "soort": "bestand",
+  "net": "gepland",
+  "opgehaald": "2026-12-31",
+  "vermelding": "Source: Department of Transport, Western Australia, Regional Long-Term Cycle Network (DOT-036), {dag}. Alleen de voorgestelde routes buiten de steden, ingekort tot de stukken die ontbraken.",
+  "bron": "https://catalogue.data.wa.gov.au/dataset/regional-long-term-cycle-network-ltcn-dot-036",
+  "url": "https://catalogue.data.wa.gov.au/dataset/d8f9f372-c9bb-43e2-9252-a2b629daec13/resource/2bff1edc-1171-4e4f-ab74-dc872e02d56c/download/rltcn20260319.shp.zip",
+  "bestand": "wa-regio.zip",
+  "laag": "RLTCN.shp",
+  "naamsjabloon": "Fietsplan {Strategy} (gepland)",
+  "filter": {
+   "Infra_Clas": [
+    "Proposed"
+   ],
+   "Hierarchy": [
+    "Primary Route",
+    "Road Cycling Route",
+    "Transport Trail"
+   ]
+  }
+ },
+ {
+  "id": "is-f-wegen",
+  "land": "IS",
+  "regio": null,
+  "naam": "F-wegen en hooglandwegen",
+  "uitgever": "Náttúrufræðistofnun (IS 50V)",
+  "licentie": "CC BY 4.0",
+  "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
+  "soort": "lijnen",
+  "net": "ruig",
+  "opgehaald": "2026-12-31",
+  "vermelding": "IS 50V, útgáfa 25.08.2026, by Náttúrufræðistofnun is licensed under CC BY 4.0, {dag}. Alleen de F-wegen, de onverharde hooglandwegen en de wegen ernaartoe, vereenvoudigd. Lijst en openingstijden vergeleken met Vegagerðin, de IJslandse wegendienst.",
+  "bron": "https://www.natt.is/en/resources/open-data",
+  "bestand": "ruig.json",
+  "naamveld": "naam",
+  "webveld": "web",
+  "filter": {
+   "bron": [
+    "is"
+   ]
+  }
  }
 ]
