@@ -435,5 +435,27 @@
     "Transport Trail"
    ]
   }
+ },
+ {
+  "id": "is-f-wegen",
+  "land": "IS",
+  "regio": null,
+  "naam": "F-wegen en hooglandwegen",
+  "uitgever": "Náttúrufræðistofnun (IS 50V)",
+  "licentie": "CC BY 4.0",
+  "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
+  "soort": "lijnen",
+  "net": "ruig",
+  "opgehaald": "2026-12-31",
+  "vermelding": "IS 50V, útgáfa 25.08.2026, by Náttúrufræðistofnun is licensed under CC BY 4.0, {dag}. Alleen de F-wegen, de onverharde hooglandwegen en de wegen ernaartoe, vereenvoudigd. Lijst en openingstijden vergeleken met Vegagerðin, de IJslandse wegendienst.",
+  "bron": "https://www.natt.is/en/resources/open-data",
+  "bestand": "ruig.json",
+  "naamveld": "naam",
+  "webveld": "web",
+  "filter": {
+   "bron": [
+    "is"
+   ]
+  }
  }
 ]
