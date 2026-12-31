@@ -21,6 +21,14 @@ assert.equal(E.reach(G, { e: 0, t: .4 }, 1).D[4], Infinity); // national routes 
   near(B.E[1].len, 2 * 75000); near(B.E[1].m, 200000); near(E.dist(B, Q, 2, 1), 20000 + 150000); near(E.sailed(B, Q, 2, 1), 150000); near(E.sailed(B, Q, 0, 1), 0);
   E.sail(B, e => e.f === 7 ? 2 : 0, 20, 5); near(B.E[1].len, 40000); assert.equal(E.reach(B, { e: 0, t: 0 }, 7).D[2], Infinity); // boats off
 }
+// a boat that sails one way only: not used from the far end, also not for a point halfway
+{
+  const road = (u, v, a, b) => [u, v, 10000, 1, 0, [0], pl([a, b])], O = E.build([road(0, 1, [50, 5], [50, 5.1]), [1, 2, 200000, 8, 7, [2], pl([[50, 5.1], [51, 7]]), 1], road(2, 3, [51, 7], [51, 7.1])]);
+  const out = E.reach(O, { e: 0, t: 0 }, 15), home = E.reach(O, { e: 2, t: 1 }, 15); near(out.D[3], 220000); near(E.dist(O, out, 1, .5), 110000);
+  assert.equal(home.D[1], Infinity); assert.equal(E.dist(O, home, 1, .5), Infinity); assert.equal(E.span(O, home).lo[1], Infinity); assert.equal(E.pieces(O, home, 1, 1e9).length, 0);
+  const D = E.build([road(0, 1, [50, 5], [50, 5.1]), [1, 2, 200000, 8, 7, [2], pl([[50, 5.1], [51, 7]]), 1], road(0, 2, [50, 5], [51, 7])]), near2 = E.reach(D, { e: 0, t: 0 }, 15); // the far end is closer over land
+  near(E.dist(D, near2, 1, .9), 190000); near(E.path(D, near2, 1, .9).reduce((q, [i, a, b]) => q + Math.abs(b - a) * D.E[i].len, 0), 190000);
+}
 // a shared journey (kind 5) links the island, and only while the loose pieces may be joined
 const J = E.build([[4, 5, 70000, 8, 5, [2], pl([[50.2, 5.2], [51, 6]])]], G);
 near(E.reach(J, { e: 0, t: .4 }, 15).D[5], 91000); assert.equal(E.reach(J, { e: 0, t: .4 }, 7).D[5], Infinity); assert.equal(E.nearest(J, E.mx(5.6), E.my(50.6), .001, 15), null);

@@ -92,7 +92,7 @@ if (a.reizen) {
 
 // 3c. boats that take passengers with a bicycle (pipeline/boten.json), so that only the seas without one get a straight jump.
 // A port hangs on the closest route in its own country; a boat without a route near its ports hangs together with the rest through join().
-const BOAT = 9, PORT = 10, HARBOUR = 130000, sea = new Set(), docks = new Set(); let boats = 0;
+const BOAT = 9, PORT = 10, HARBOUR = 130000, sea = new Set(), docks = new Set(), oneWay = new Map(); let boats = 0; // oneWay: edge set of a boat that sails in one direction only, with the port it leaves from. It does not count as a connection, so the way back keeps its straight jump
 if (!a['zonder-boten']) {
   const list = JSON.parse(fs.readFileSync(new URL('./boten.json', import.meta.url))), blocks = new Map(), ports = new Map(), own = c => world.filter(f => f.properties.name === c).flatMap(f => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map(q => q[0]));
   for (let i = 0; i < sa.length; i++) for (const n of [sa[i], sb[i]]) { const k = Math.floor(lat[n] * 10) + ',' + Math.floor(lon[n] * 10); let g = blocks.get(k); if (!g) blocks.set(k, g = []); if (g.at(-1) !== n) g.push(n); }
@@ -102,7 +102,7 @@ if (!a['zonder-boten']) {
     q = { i: lat.length, link: b[1], d: b[0] }; lat.push(p[0]); lon.push(p[1]); docks.add(q.i); ports.set(name, q); return q; };
   const ends = list.map(b => [port(b.lijn[0], b.van, b.landen[0]), port(b.lijn.at(-1), b.naar, b.landen[1])]);
   list.forEach((b, k) => { const [p, q] = ends[k];
-    const set = setId([routes.length]); let o = p.i; b.lijn.forEach((c, n) => { if (!n) return; let i = q.i; if (n < b.lijn.length - 1) { i = lat.length; lat.push(c[0]); lon.push(c[1]); sea.add(i); } sa.push(o); sb.push(i); ss.push(set); sf.push(BOAT); o = i; });
+    const set = setId([routes.length]); if (b.enkel) oneWay.set(set, p.i); let o = p.i; b.lijn.forEach((c, n) => { if (!n) return; let i = q.i; if (n < b.lijn.length - 1) { i = lat.length; lat.push(c[0]); lon.push(c[1]); sea.add(i); } sa.push(o); sb.push(i); ss.push(set); sf.push(BOAT); o = i; });
     routes.push(['', `Boot ${b.van} – ${b.naar}`, 8, b.bron, { van: [b.van, ...b.lijn[0]], naar: [b.naar, ...b.lijn.at(-1)], uren: b.uren, fiets: b.fiets, door: b.door, nota: b.nota }]); boats++; });
   for (const [name, p] of ports) if (p.link >= 0) { sa.push(p.i); sb.push(p.link); ss.push(setId([])); sf.push(PORT); log(name, Math.round(p.d / 1000), 'km from a route'); }
   log(boats, 'boats');
@@ -114,7 +114,7 @@ let [h, l] = adjacency();
 // 4. bridge small gaps: a loose end joins the closest other piece within BRIDGE metres
 const comp = new Int32Array(NN); for (let i = 0; i < NN; i++) comp[i] = i;
 const find = x => { while (comp[x] !== x) x = comp[x] = comp[comp[x]]; return x; };
-for (let i = 0; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]);
+for (let i = 0; i < sa.length; i++) if (!oneWay.has(ss[i])) comp[find(sa[i])] = find(sb[i]);
 const CELL = 0.01, ck = (y, x) => y * 100000 + x, used = i => h[i + 1] > h[i];
 let bridged = 0;
 function bridge(BRIDGE, loose) {
@@ -162,7 +162,7 @@ log(bridged, 'gaps bridged');
 
 // 4c. the junction networks, with only the smallest gaps closed: a longer one could cross a canal
 const base = sa.length; segments(1); [h, l] = adjacency();
-for (let i = 0; i < NN; i++) comp[i] = i; for (let i = 0; i < sa.length; i++) if (sf[i] !== 3) comp[find(sa[i])] = find(sb[i]);
+for (let i = 0; i < NN; i++) comp[i] = i; for (let i = 0; i < sa.length; i++) if (sf[i] !== 3 && !oneWay.has(ss[i])) comp[find(sa[i])] = find(sb[i]);
 for (const [u, v] of bridge(60, s => s >= base)) { sa.push(u); sb.push(v); ss.push(none); sf.push(5); }
 [h, l] = adjacency(); // with the junctions there, the loose pieces need other and shorter jumps: these replace the first ones
 for (let i = 0; i < base; i++) if (sf[i] === 3) sf[i] = 4; for (const [u, v] of join()) { sa.push(u); sb.push(v); ss.push(none); sf.push(6); }
@@ -180,6 +180,7 @@ function walk(u, s) { const pts = [u], first = s; let len = 0, c = u; for (;;) {
 for (let i = 0; i < NN; i++) if (isNode(i)) for (let k = h[i]; k < h[i + 1]; k++) if (!done[l[k]]) walk(i, l[k]);
 for (let s = 0; s < sa.length; s++) if (!done[s]) walk(sa[s], s); // closed loops
 for (const e of edges) e.j = e.f === 5 || e.f === 6 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; for (const e of edges) { const r = sets[e.s]; if (!e.j && (e.f === 11 || r.length && basis && r[0] >= basis && r[0] < JUNCTION)) e.j = r.includes(JUNCTION) ? 1 : 2; } edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length, upto = edges.filter(e => e.j < 2).length;
+for (const e of edges) { const from = oneWay.get(e.s); if (from === undefined) continue; if (e.pts.at(-1) === from) { e.pts.reverse(); [e.u, e.v] = [e.v, e.u]; } if (e.pts[0] !== from) throw new Error('a one-way boat is cut in pieces'); e.one = 1; }
 for (const e of edges) if (e.j === 2 && e.f !== 11 && e.f > 1) throw new Error('a boat or a shared journey ended up among the regional routes, which only load around the start');
 log(edges.length, 'edges, of which', own, 'without junctions,', nc, 'nodes');
 
@@ -196,7 +197,7 @@ const rows = []; let km = 0, verts = 0; const byLevel = {};
 for (const e of edges) {
   e.p = simplify(e.pts, e.j === 2 ? 45 : e.j ? 20 : e.f >= TRACK ? 150 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6, BOAT].includes(e.f) && e.p.some((i, k) => k && Math.abs(lon[i] - lon[e.p[k - 1]]) > 180); for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link or boat over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
   let lv = 0; for (const r of sets[e.s]) lv |= routes[r][2]; if (e.f < 2 && e.j < 2) { km += e.len / 1000; const b = lv & 1 ? 1 : lv & 2 ? 2 : 4; byLevel[b] = (byLevel[b] || 0) + e.len / 1000; }
-  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 || e.f === 11 ? 2 : e.f === 6 || e.f === SKETCH || e.f === PORT ? 3 : e.f === BOAT ? 7 : e.f === TRACK ? 5 : e.f, sets[e.s], s]);
+  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 || e.f === 11 ? 2 : e.f === 6 || e.f === SKETCH || e.f === PORT ? 3 : e.f === BOAT ? 7 : e.f === TRACK ? 5 : e.f, sets[e.s], s, ...(e.one ? [1] : [])]);
 }
 fs.mkdirSync(out, { recursive: true }); const write = (n, r) => { fs.writeFileSync(path.join(out, n), '[\n' + r.map(x => JSON.stringify(x)).join(',\n') + '\n]\n'); log(n, r.length, (fs.statSync(path.join(out, n)).size / 1e6).toFixed(1) + ' MB'); };
 // 6b. the regional routes per square of 5 by 5 degrees, so that a phone only fetches the ones around its start. An edge is in the square of its middle point;
