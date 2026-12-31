@@ -12,7 +12,7 @@ BLOGS = dict(x.split('=') for x in '''backpackadventures.org=Backpack Adventures
 
 def host(u): return urlparse(u).netloc.lower().removeprefix('www.')
 
-def collect(lands, boats):
+def collect(lands, boats, dead=()):  # dead: links that answered 404 or 410 (mooi/dode-links.json), left out of the list
     routes, data, blogs = [], {}, {}
     def blog(u, about, land=None):
         if host(u) in BLOGS:
@@ -23,7 +23,7 @@ def collect(lands, boats):
         for r in e['routes']:
             links = []
             for u in [r.get('website'), *(r.get('bronnen') or []), r.get('gpx')]:  # the route's own site first
-                if u and u.startswith(('https://', 'http://')) and u not in links: links.append(u)
+                if u and u.startswith(('https://', 'http://')) and u not in links and u not in dead: links.append(u)
             q = {'land': e['land'], 'naam': r['naam'], 'links': links}
             if e['regio']: q['regio'] = REGIO[e['regio']]
             if r.get('km'): q['km'] = r['km']
@@ -31,7 +31,7 @@ def collect(lands, boats):
             routes.append(q)
             for u in links: blog(u, r['naam'], e['land'])
         for o in e['open_data']:  # one national dataset can stand with several states
-            if o['url'].startswith(('https://', 'http://')): data.setdefault(o['url'], {'land': e['land'], 'naam': o['naam'], 'url': o['url'], **({'licentie': o['licentie']} if o.get('licentie') else {})})
+            if o['url'].startswith(('https://', 'http://')) and o['url'] not in dead: data.setdefault(o['url'], {'land': e['land'], 'naam': o['naam'], 'url': o['url'], **({'licentie': o['licentie']} if o.get('licentie') else {})})
     for b in boats: blog(b['bron'], f"Boot {b['van']} - {b['naar']}")
     return {'routes': routes, 'data': list(data.values()),
             'boten': [{k: b[k] for k in ('van', 'naar', 'door', 'fiets', 'bron', 'nagekeken')} for b in boats],
@@ -39,7 +39,7 @@ def collect(lands, boats):
 
 def write(out='site/bronnen.json'):
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-    d = collect(json.load(open(os.path.join(root, 'mooi/routes.json'))), json.load(open(os.path.join(root, 'pipeline/boten.json'))))
+    d = collect(json.load(open(os.path.join(root, 'mooi/routes.json'))), json.load(open(os.path.join(root, 'pipeline/boten.json'))), json.load(open(os.path.join(root, 'mooi/dode-links.json'))))
     with open(out, 'w') as h: json.dump(d, h, ensure_ascii=False, separators=(',', ':'))
     print(out, {k: len(v) for k, v in d.items()})
 
