@@ -4,8 +4,8 @@ const mx = lon => (lon + 180) / 360, my = lat => (1 - Math.asinh(Math.tan(lat * 
 const cells = new Map(), known = new Map(), OLD = 24, NEAR = 1.5e5; // map cells in memory; those that exist; how many to keep; zoom from which they show
 const map = $('map'), cx = map.getContext('2d'), prof = $('prof'), px = prof.getContext('2d');
 let G, rows, points, gid, info, land = null, dots = null, towns = null, active = '', C = {}, W = 0, H = 0, dpr = 1, PW = 0, PH = 0, view = { x: 0, y: 0, k: 1 }, raf = 0;
-let start = -1, F = null, undo = [], range = [0, 1], best = [], wait = false, pick = 0, hover = null, job = 0, busy = false, queued = null, part = 0, worker, pen = null, timer = 0, moved = false;
-const old = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ at: points[start], F, D: +$('dist').value, loop: $('loop').checked, rad: +$('rad').value })); } catch {} };
+let start = -1, F = null, undo = [], range = [0, 1], best = [], wait = false, pick = 0, hover = null, job = 0, busy = false, queued = null, part = 0, worker, pen = null, tip = 0, soon = false, timer = 0, moved = false;
+const old = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(), save = () => { try { localStorage.setItem(KEY, JSON.stringify({ at: points[start], F, D: +$('dist').value, loop: $('loop').checked, rad: +$('rad').value, drawn: tip === null })); } catch {} };
 const D = () => $('dist').value * 1000, loop = () => $('loop').checked, km = m => nf.format(Math.round(m / 100) / 10) + ' km';
 const time = m => { const t = Math.round(m / 1000 / SPEED * 12) * 5; return (t >= 60 ? Math.floor(t / 60) + ' u ' : '') + (t % 60 || t < 60 ? String(t % 60).padStart(t >= 60 ? 2 : 1, '0') + (t < 60 ? ' min' : '') : ''); };
 const dist = (a, b) => Math.hypot((a[0] - b[0]) * 111320, (a[1] - b[1]) * 111320 * Math.cos(a[0] * RAD));
@@ -44,8 +44,9 @@ function reach() { // heights that lie within reach of the start, relative to it
   const r = (loop() ? D() / 2 : D()) * .75, h0 = G.H[start], p = points[start]; let lo = 0, hi = 0; for (const e of rows) if (dist(points[e[0]], p) < r) for (const h of e[5]) { lo = Math.min(lo, h - h0); hi = Math.max(hi, h - h0); } range = [Math.floor(lo / 10) * 10 - 5, Math.max(20, Math.ceil(hi / 10) * 10 + 5)];
 }
 // ---- search
-function ask() { clearTimeout(timer); timer = setTimeout(go, 180); }
+function ask() { clearTimeout(timer); soon = true; timer = setTimeout(go, 180); show(); }
 function go() {
+  soon = false;
   if (!F) return; const r = $('rad').value * 1000; let s = [start]; if (r) { const p = points[start], c = points.map((q, i) => [dist(p, q), i]).filter(q => q[0] <= r && points[q[1]][2] && q[1] !== start).sort((a, b) => a[0] - b[0]), n = Math.min(23, c.length); for (let i = 0; i < n; i++) s.push(c[Math.floor(i * c.length / n)][1]); }
   const q = { id: ++job, starts: s, T: T(), D: D(), loop: loop() }; if (busy) queued = q; else send(q);
 }
@@ -66,7 +67,7 @@ function show() {
   const b = best[pick]; $('alts').replaceChildren(...best.map((q, i) => { const e = document.createElement('button'); e.textContent = ['Beste', 'Tweede', 'Derde'][i]; e.setAttribute('aria-pressed', i === pick); e.onclick = () => { pick = i; show(); fit(); paint(); }; return e; }));
   document.querySelector('.act').hidden = !b; $('nums').textContent = b ? b.nodes.join(' – ') : ''; $('plan').hidden = !b; if (b) { const n = Math.max(2, Math.round(b.len / 2000)); $('plan').href = Delen.planner(Array.from({ length: n + 1 }, (_, i) => spot(b, b.len * i / n)).map(([x, y]) => [x * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) / RAD])); }
   if (wait) { $('rt').textContent = 'Kaart laden'; $('rs').textContent = $('rd').textContent = ''; return; }
-  if (busy && part < 1) { $('rt').textContent = `Zoeken, ${Math.round(part * 100)}%`; if (!b) { $('rs').textContent = $('rd').textContent = ''; } return; }
+  if (soon || busy && part < 1) { $('rt').textContent = `Zoeken, ${Math.round(soon ? 0 : part * 100)}%`; if (!b) { $('rs').textContent = $('rd').textContent = ''; } return; }
   if (!b) { $('rt').textContent = 'Geen rit gevonden'; $('rs').textContent = 'Kies een andere afstand of een ruimer vertrek.'; $('rd').textContent = ''; return; }
   const span = Math.max(20, Math.max(...T()) - Math.min(...T())), q = b.off / span; $('rt').textContent = q < .07 ? 'Volgt je tekening heel dicht' : q < .13 ? 'Lijkt goed op je tekening' : q < .2 ? 'Lijkt er ongeveer op' : 'Dit komt het dichtst in de buurt';
   $('rs').textContent = `${km(b.len)}, ${Math.round(b.up / 10) * 10} hoogtemeters, ± ${time(b.len)}`;
@@ -119,12 +120,21 @@ function paint() {
   px.textAlign = 'center'; const d = D() / 1000, ks = [5, 10, 20].find(k => k / d * PW > 48) || 20; for (let k = 0; k <= d; k += ks) px.fillText(k || 'vertrek', vx(k / d) + (k ? 0 : 14), PH - 4);
   if (!F) { px.fillStyle = C.ink; font(px, 17, 600); px.fillText('Teken hier je hoogteprofiel', (L0 + PW) / 2, PH / 2); return; }
   const t = pen ? F.map(v => range[0] + v * (range[1] - range[0])) : T(); px.beginPath(); px.moveTo(vx(0), base); t.forEach((v, i) => px.lineTo(vx(i / N), vy(v))); px.lineTo(vx(1), base); px.fillStyle = C.draw; px.globalAlpha = .75; px.fill(); px.globalAlpha = 1;
-  const b = best[pick]; if (b && !pen) { px.textAlign = 'right'; px.fillStyle = C.near; px.fillText('rood: steiler dan 3%', PW - 10, T0 + 14); px.lineJoin = px.lineCap = 'round'; const n = b.h.length - 1, w = b.len / D(), scale = i => vx(Math.min(1, i / n)); for (let i = 1; i <= n; i++) { px.beginPath(); px.moveTo(scale(i - 1), vy(b.h[i - 1])); px.lineTo(scale(i), vy(b.h[i])); px.strokeStyle = b.steep[i] ? C.near : C.path; px.lineWidth = 3; px.stroke(); } }
+  const b = best[pick]; if (b && !pen) { if (tip) px.globalAlpha = .25; else { px.textAlign = 'right'; px.fillStyle = C.near; px.fillText('rood: steiler dan 3%', PW - 10, T0 + 14); } px.lineJoin = px.lineCap = 'round'; const n = b.h.length - 1, w = b.len / D(), scale = i => vx(Math.min(1, i / n)); for (let i = 1; i <= n; i++) { px.beginPath(); px.moveTo(scale(i - 1), vy(b.h[i - 1])); px.lineTo(scale(i), vy(b.h[i])); px.strokeStyle = b.steep[i] ? C.near : C.path; px.lineWidth = 3; px.stroke(); } }
+  px.globalAlpha = 1; if (tip && !pen) example();
   if (hover !== null && b) { const v = Match.at(b.h, hover); px.beginPath(); px.arc(vx(hover), vy(v), 6, 0, 7); px.fillStyle = C.ink; px.fill(); }
 }
+// Until someone draws: a line that draws itself, over and over, with a fingertip at its end.
+const still = matchMedia('(prefers-reduced-motion: reduce)'), EX = x => .08 + .42 * bump(x, .3, .1) + .56 * bump(x, .68, .13);
+function example() {
+  const s = still.matches ? 1 : Math.min(1, ((performance.now() - tip) % 4600) / 3200), e = .5 - Math.cos(Math.PI * s) / 2, y = x => T0 + (1 - EX(x)) * (PH - B0 - T0), end = .05 + .9 * e;
+  px.lineJoin = px.lineCap = 'round'; px.beginPath(); for (let x = .05; x < end; x += .01) px.lineTo(vx(x), y(x)); px.lineTo(vx(end), y(end)); px.strokeStyle = C.panel; px.lineWidth = 8; px.stroke(); px.strokeStyle = C.ink; px.lineWidth = 4; px.stroke();
+  px.beginPath(); px.arc(vx(end), y(end), 17, 0, 7); px.globalAlpha = .2; px.fillStyle = C.ink; px.fill(); px.globalAlpha = 1; px.beginPath(); px.arc(vx(end), y(end), 9, 0, 7); px.fill(); px.strokeStyle = C.panel; px.lineWidth = 2.5; px.stroke();
+}
+function invite() { tip = performance.now() || 1; $('tip').hidden = false; const step = () => { if (tip === null) return; paint(); if (!still.matches) requestAnimationFrame(step); }; step(); }
 const pos = e => { const r = prof.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left - L0) / (PW - L0 - 8))), Math.max(0, Math.min(1, 1 - (e.clientY - r.top - T0) / (PH - B0 - T0)))]; };
 function stroke(a, b) { const i = Math.round(a[0] * N), j = Math.round(b[0] * N), n = Math.abs(j - i); for (let k = 0; k <= n; k++) F[i + Math.sign(j - i) * k] = n ? a[1] + (b[1] - a[1]) * k / n : b[1]; }
-prof.addEventListener('pointerdown', e => { if (!G || !e.isPrimary) return; prof.setPointerCapture(e.pointerId); undo.push(F && F.slice()); if (undo.length > 30) undo.shift(); F ||= Array(N + 1).fill(Math.max(0, zero())); pen = pos(e); stroke(pen, pen); hover = null; paint(); });
+prof.addEventListener('pointerdown', e => { if (!G || !e.isPrimary) return; prof.setPointerCapture(e.pointerId); tip = null; $('tip').hidden = true; undo.push(F && F.slice()); if (undo.length > 30) undo.shift(); F ||= Array(N + 1).fill(Math.max(0, zero())); pen = pos(e); stroke(pen, pen); hover = null; paint(); });
 prof.addEventListener('pointermove', e => { if (!G) return; if (!pen) { if (!F) return; if (e.pointerType === 'mouse' && best[pick]) { hover = pos(e)[0]; paint(); draw(); } return; } if (!e.isPrimary) return; for (const q of e.getCoalescedEvents?.() || [e]) { const n = pos(q); stroke(pen, n); pen = n; } paint(); });
 for (const t of ['pointerup', 'pointercancel']) prof.addEventListener(t, e => { if (!pen || !e.isPrimary) return; pen = null; F = pin(F); best = []; save(); show(); paint(); draw(); ask(); }); prof.addEventListener('pointerleave', () => { hover = null; paint(); draw(); });
 for (const [n, f] of Object.entries(PRE)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { if (!G) return; undo.push(F && F.slice()); F = shape(f); best = []; change(); }; $('pre').append(b); }
@@ -148,7 +158,7 @@ $('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('hits').query
     get('teken/plaatsen.json').then(p => { towns = p; draw(); }).catch(console.error); get('teken/stippen.json').then(([s]) => { const p = Match.unpack(s, 2); dots = new Float64Array(p.length); for (let i = 0; i < p.length; i += 2) { dots[i] = mx(p[i + 1] / 1e3); dots[i + 1] = my(p[i] / 1e3); } draw(); }).catch(console.error);
     get('land.json').then(l => { land = l.map(r => { const p = r.flatMap(([x, y]) => [mx(x), my(y)]), X = p.filter((_, i) => !(i & 1)), Y = p.filter((_, i) => i & 1), lo = a => a.reduce((m, v) => Math.min(m, v)), hi = a => a.reduce((m, v) => Math.max(m, v)); return { p, box: [lo(X), lo(Y), hi(X), hi(Y)] }; }); draw(); }).catch(() => {});
     const at = old.at || [50.8445, 3.6045]; view = { x: mx(at[1]), y: my(at[0]), k: 6e5 }; draw(); if (!await depart(at[0], at[1])) throw Error('start');
-    reach(); F = Array.isArray(old.F) && old.F.length === N + 1 ? old.F : shape(PRE['Drie bulten']); if (W) fly(); show(); paint(); go();
+    reach(); F = Array.isArray(old.F) && old.F.length === N + 1 ? old.F : shape(PRE['Drie bulten']); if (W) fly(); show(); if (old.drawn) tip = null; else invite(); paint(); go();
   } catch (err) { console.error(err); $('hint').textContent = 'De kaart kon niet geladen worden. Herlaad de pagina om het opnieuw te proberen.'; }
 })();
 }
