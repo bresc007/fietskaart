@@ -22,34 +22,37 @@ async function* elements(file) { // the planet file has one element per line, to
   if (!/planet/.test(path.basename(file))) { const j = JSON.parse(zlib.gunzipSync(fs.readFileSync(file))); stamp(j); yield* j.elements; return; }
   for await (const l of readline.createInterface({ input: gz, crlfDelay: Infinity })) { if (first) { stamp(JSON.parse(l + ']}')); first = false; } else if (l[0] === '{') yield JSON.parse(l.endsWith(',') ? l.slice(0, -1) : l); }
 }
+// Layers that someone can switch off on their own: planet-gepland.json.gz (planned routes) and planet-ruig.json.gz (rough roads). Each gets its own file and its
+// own level; the other files know nothing of them, so without them the reach stays what it was.
+const EXTRA = [['gepland', 64, 200], ['ruig', 128, 700]]; // file name, level, and how many metres a loose end may be from the rest: rough roads only pass near our own lines, whose points lie up to 1 km apart
 for (const f of fs.readdirSync(inp).filter(f => f.endsWith('.json.gz'))) {
-  const junctions = /junctions/.test(f), regional = /regional/.test(f);
+  const junctions = /junctions/.test(f), regional = /regional/.test(f), extra = EXTRA.findIndex(([n]) => f.includes(n));
   for await (const e of elements(path.join(inp, f))) {
     if (junctions) {
       if (e.type === 'node') { numbers.push([e.id, e.ref, e.lat, e.lon]); continue; } if (e.type !== 'way') continue;
       const g = e.geometry.filter(Boolean), m = g[g.length >> 1]; if (!m || !wanted(m.lon, m.lat)) continue; const old = ways.get(e.id); if (old) { old.k = 1; continue; }
     }
-    if (e.type === 'relation') { if (!rels.has(e.id)) rels.set(e.id, { g: regional, t: e.tags || {}, w: e.members.filter(m => m.type === 'way').map(m => m.ref) }); }
+    if (e.type === 'relation') { if (!rels.has(e.id)) rels.set(e.id, { g: extra >= 0 ? 2 + extra : +regional, t: e.tags || {}, w: e.members.filter(m => m.type === 'way').map(m => m.ref) }); }
     else if (e.type === 'way' && !ways.has(e.id) && e.geometry) {
       const n = []; e.nodes.forEach((id, k) => { if (e.geometry[k]) n.push(nid(id, e.geometry[k])); });
-      ways.set(e.id, { n, ferry: e.tags?.route === 'ferry', r: [], k: junctions ? 1 : 0 });
+      ways.set(e.id, { n, ferry: e.tags?.route === 'ferry', r: [], k: junctions ? 1 : 0, x: extra + 1 });
     }
   }
 }
 log(rels.size, 'relations', ways.size, 'ways', lat.length, 'nodes');
 
 // 2. routes: one entry per ref + level, so the parts of one long route count once
-const routes = [], rkey = new Map();
+const routes = [], rkey = new Map(), beyond = new Map(); // beyond: routes of an extra layer
 // Where to read more about a route: its own website, else its page on OpenStreetMap. Tags are free text, so only plain https links pass.
 const site = (t, id) => { for (const k of ['website:nl', 'website', 'contact:website', 'url', 'website:en']) for (const u of (t[k] || '').split(';')) if (/^https:\/\/[\w.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(u.trim())) return u.trim(); return 'https://www.openstreetmap.org/relation/' + id; };
 const REGIONAL = 32; let basis = 0; // the level of a regional route
 for (const [id, { t, w, g }] of [...rels].sort((p, q) => p[1].g - q[1].g || (q[1].t.type === 'superroute') - (p[1].t.type === 'superroute') || q[1].w.length - p[1].w.length)) {
   if (g && !basis) { basis = routes.length; for (const y of ways.values()) y.base = y.r.length > 0; } // from here on the regional routes, which leave the ways of the main network alone
-  const level = g ? REGIONAL : mode.level[t.network] || 4, cn = t.cycle_network || '';
+  const level = g > 1 ? EXTRA[g - 2][1] : g ? REGIONAL : mode.level[t.network] || 4, cn = t.cycle_network || '';
   let ref = (t.ref || '').trim(); const ev = /EuroVelo\s*(\d+)/i.exec(`${ref} ${t.name || ''} ${cn}`) || (/^EV\s*(\d+)$/i.exec(ref));
   if (ev) ref = 'EV' + ev[1];
   const name = (ev ? 'EuroVelo ' + ev[1] : t.name || ref || 'Naamloze route').trim(), key = ev && !g ? ref : level + '|' + cn + '|' + (ref || name) + '|' + (/^LF/.test(ref) ? '' : ref ? name : '');
-  let i = rkey.get(key); if (i === undefined) { i = routes.length; rkey.set(key, i); routes.push([ref, name, ev && !g ? 1 : level, ev ? 'https://en.eurovelo.com/ev' + ev[1] : site(t, id)]); }
+  let i = rkey.get(key); if (i === undefined) { i = routes.length; rkey.set(key, i); routes.push([ref, name, ev && !g ? 1 : level, ev ? 'https://en.eurovelo.com/ev' + ev[1] : site(t, id), ...(g > 1 && t.description ? [{ uitleg: t.description.trim() }] : [])]); if (g > 1) beyond.set(i, g); }
   for (const x of w) { const y = ways.get(x); if (y && !(g && y.base) && !y.r.includes(i)) y.r.push(i); }
 }
 
@@ -57,7 +60,7 @@ for (const [id, { t, w, g }] of [...rels].sort((p, q) => p[1].g - q[1].g || (q[1
 const sets = [], skey = new Map(), sa = [], sb = [], ss = [], sf = [], seen = new Map();
 const setId = r => { const k = r.join(); let i = skey.get(k); if (i === undefined) { i = sets.length; skey.set(k, i); sets.push(r); } return i; };
 const JUNCTION = routes.length; routes.push(['', 'Knooppunten', 4, 'https://knooppuntnet.nl/']);
-const lone = w => w.r.length && w.r[0] >= basis && basis > 0, layer = w => w.r.length && !lone(w) ? 0 : w.k ? 1 : w.r.length ? 2 : 3; // 0 signposted, 1 junctions, 2 regional
+const lone = w => w.r.length && w.r[0] >= basis && basis > 0, layer = w => w.x ? (w.r.length ? 2 + w.x : -1) : w.r.length && !lone(w) ? 0 : w.k ? 1 : w.r.length ? 2 : 3; // 0 signposted, 1 junctions, 2 regional, 3 and up an extra layer
 const segments = only => { for (const w of ways.values()) {
   if (layer(w) !== only) continue; const s = setId(w.r.sort((x, y) => x - y).concat(w.k ? [JUNCTION] : []));
   for (let k = 1; k < w.n.length; k++) { const u = w.n[k - 1], v = w.n[k]; if (u !== v) { sa.push(u); sb.push(v); ss.push(s); sf.push(w.ferry ? 1 : 0); } }
@@ -174,6 +177,8 @@ log(sa.length - base, 'junction segments,', number.size, 'of', numbers.length, '
 
 // 4d. the regional routes: loose ends join up over a short distance, but pieces that stay loose get no straight jumps
 const wild = sa.length; if (basis) { segments(2); [h, l] = adjacency(); for (let i = wild; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(200, s => s >= wild)) { sa.push(u); sb.push(v); ss.push(none); sf.push(11); } [h, l] = adjacency(); log(sa.length - wild, 'regional segments'); }
+// 4e. the extra layers, one after the other, in the same way
+const LINK = 20; EXTRA.forEach(([name, , reach], n) => { const from = sa.length; segments(3 + n); if (sa.length === from) return; [h, l] = adjacency(); for (let i = from; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(reach, s => s >= from)) { sa.push(u); sb.push(v); ss.push(none); sf.push(LINK + n); } [h, l] = adjacency(); log(sa.length - from, 'segments', name); });
 
 // 5. merge chains of nodes into edges
 const isNode = i => { const d = h[i + 1] - h[i]; if (!d) return false; if (d !== 2 || number.has(i)) return true; const p = l[h[i]], q = l[h[i] + 1]; return ss[p] !== ss[q] || sf[p] !== sf[q]; };
@@ -182,7 +187,7 @@ const num = i => id[i] < 0 ? (id[i] = nc++) : id[i];
 function walk(u, s) { const pts = [u], first = s; let len = 0, c = u; for (;;) { done[s] = 1; const v = sa[s] === c ? sb[s] : sa[s]; len += hav(lat[c], lon[c], lat[v], lon[v]); pts.push(v); c = v; if (isNode(c) || c === u) break; const n = l[h[c]] === s ? l[h[c] + 1] : l[h[c]]; if (done[n]) break; s = n; } edges.push({ u: num(u), v: num(c), len, s: ss[first], f: sf[first], pts }); }
 for (let i = 0; i < NN; i++) if (isNode(i)) for (let k = h[i]; k < h[i + 1]; k++) if (!done[l[k]]) walk(i, l[k]);
 for (let s = 0; s < sa.length; s++) if (!done[s]) walk(sa[s], s); // closed loops
-for (const e of edges) e.j = e.f === 5 || e.f === 6 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; for (const e of edges) { const r = sets[e.s]; if (!e.j && (e.f === 11 || r.length && basis && r[0] >= basis && r[0] < JUNCTION)) e.j = r.includes(JUNCTION) ? 1 : 2; } edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length, upto = edges.filter(e => e.j < 2).length;
+for (const e of edges) e.j = e.f === 5 || e.f === 6 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; for (const e of edges) { const r = sets[e.s]; if (!e.j && (e.f === 11 || r.length && basis && r[0] >= basis && r[0] < JUNCTION)) e.j = r.includes(JUNCTION) ? 1 : 2; const g = e.f >= LINK ? 2 + e.f - LINK : beyond.get(r[0]); if (g) e.j = 1 + g; } edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length, upto = edges.filter(e => e.j < 2).length, wide = edges.filter(e => e.j < 3).length;
 for (const e of edges) { const from = oneWay.get(e.s); if (from === undefined) continue; if (e.pts.at(-1) === from) { e.pts.reverse(); [e.u, e.v] = [e.v, e.u]; } if (e.pts[0] !== from) throw new Error('a one-way boat is cut in pieces'); e.one = 1; }
 for (const e of edges) if (e.j === 2 && e.f !== 11 && e.f > 1) throw new Error('a boat or a shared journey ended up among the regional routes, which only load around the start');
 log(edges.length, 'edges, of which', own, 'without junctions,', nc, 'nodes');
@@ -198,9 +203,9 @@ function simplify(p, TOL) { // Douglas-Peucker in metres
 const enc = v => { let s = ''; v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
 const rows = []; let km = 0, verts = 0; const byLevel = {};
 for (const e of edges) {
-  e.p = simplify(e.pts, e.j === 2 ? 45 : e.j ? 20 : e.f >= TRACK ? 150 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6, BOAT].includes(e.f) && e.p.some((i, k) => k && Math.abs(lon[i] - lon[e.p[k - 1]]) > 180); for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link or boat over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
+  e.p = simplify(e.pts, e.j >= 2 ? 45 : e.j ? 20 : e.f >= TRACK ? 150 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6, BOAT].includes(e.f) && e.p.some((i, k) => k && Math.abs(lon[i] - lon[e.p[k - 1]]) > 180); for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link or boat over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
   let lv = 0; for (const r of sets[e.s]) lv |= routes[r][2]; if (e.f < 2 && e.j < 2) { km += e.len / 1000; const b = lv & 1 ? 1 : lv & 2 ? 2 : 4; byLevel[b] = (byLevel[b] || 0) + e.len / 1000; }
-  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 || e.f === 11 ? 2 : e.f === 6 || e.f === SKETCH || e.f === PORT ? 3 : e.f === BOAT ? 7 : e.f === TRACK ? 5 : e.f, sets[e.s], s, ...(e.one ? [1] : [])]);
+  rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 || e.f === 11 || e.f >= LINK ? 2 : e.f === 6 || e.f === SKETCH || e.f === PORT ? 3 : e.f === BOAT ? 7 : e.f === TRACK ? 5 : e.f, sets[e.s], s, ...(e.one ? [1] : [])]);
 }
 fs.mkdirSync(out, { recursive: true }); const write = (n, r) => { fs.writeFileSync(path.join(out, n), '[\n' + r.map(x => JSON.stringify(x)).join(',\n') + '\n]\n'); log(n, r.length, (fs.statSync(path.join(out, n)).size / 1e6).toFixed(1) + ' MB'); };
 // 6b. the regional routes per square of 5 by 5 degrees, so that a phone only fetches the ones around its start. An edge is in the square of its middle point;
@@ -209,7 +214,8 @@ const SQUARE = 5, squares = new Map(), kept = new Set(); rows.slice(0, upto).for
 const index = new Map(); { let n = 0; for (let i = 0; i < routes.length; i++) if (i < (basis || Infinity) || i >= JUNCTION || kept.has(i)) index.set(i, n++); const main = [...index.keys()].map(i => routes[i]); for (let i = 0; i < routes.length; i++) if (!index.has(i)) index.set(i, n++); for (const r of rows) r[5] = r[5].map(x => index.get(x)); write('routes.json', main); }
 const back = new Map([...index].map(([i, n]) => [n, i])), mainRoutes = [...index].filter(([i]) => i < (basis || Infinity) || i >= JUNCTION || kept.has(i)).length;
 write('net.json', rows.slice(0, own)); write('knoop-net.json', rows.slice(own, upto)); write('knoop-punten.json', [...number].filter(([i]) => id[i] >= 0).map(([i, ref]) => [id[i], ref]));
-for (let i = upto; i < rows.length; i++) { const p = edges[i].p, m = p[p.length >> 1], k = Math.floor(lat[m] / SQUARE) * SQUARE + '_' + Math.floor(lon[m] / SQUARE) * SQUARE; let q = squares.get(k); if (!q) squares.set(k, q = { net: [], routes: new Map(), places: [] }); edges[i].at = [k, q.net.length]; q.net.push(rows[i]); for (const x of rows[i][5]) if (x >= mainRoutes) q.routes.set(x, routes[back.get(x)]); }
+EXTRA.forEach(([name], n) => { const q = rows.filter((_, i) => edges[i].j === 3 + n), rs = new Set(q.flatMap(r => r[5])); if (!q.length) return; const f = path.join(out, name + '.json'); fs.writeFileSync(f, JSON.stringify({ net: q, routes: [...rs].map(x => [x, routes[back.get(x)]]) })); log(name + '.json', q.length, (fs.statSync(f).size / 1e6).toFixed(1) + ' MB,', Math.round(q.reduce((s, r) => s + r[2], 0) / 1000), 'km'); });
+for (let i = upto; i < wide; i++) { const p = edges[i].p, m = p[p.length >> 1], k = Math.floor(lat[m] / SQUARE) * SQUARE + '_' + Math.floor(lon[m] / SQUARE) * SQUARE; let q = squares.get(k); if (!q) squares.set(k, q = { net: [], routes: new Map(), places: [] }); edges[i].at = [k, q.net.length]; q.net.push(rows[i]); for (const x of rows[i][5]) if (x >= mainRoutes) q.routes.set(x, routes[back.get(x)]); }
 
 // 7. places on the network: closest edge within 4 km, with the distance along it
 const cell = new Map(), C = 0.05; edges.forEach((e, i) => { if (e.f && e.f !== TRACK) return; for (let k = 1; k < e.p.length; k++) { const y0 = lat[e.p[k - 1]], x0 = lon[e.p[k - 1]], y1 = lat[e.p[k]], x1 = lon[e.p[k]], n = Math.max(1, Math.ceil(Math.max(Math.abs(y1 - y0), Math.abs(x1 - x0)) / C)); let last; for (let t = 0; t <= n; t++) { const q = ck(Math.floor((y0 + (y1 - y0) * t / n) / C) + 1800, Math.floor((x0 + (x1 - x0) * t / n) / C) + 3600); if (q !== last) { last = q; let g = cell.get(q); if (!g) cell.set(q, g = []); g.push([i, k]); } } } });
@@ -220,7 +226,7 @@ for (const all of [false, true, 2]) {
 for (const c of cities) {
   const [x, y] = c.loc.coordinates; if (c.population < (all ? 1000 : 2000) || /PPLX/.test(c.featureCode) || all === true && !wanted(x, y) || all === 2 && (!basis || known.has(y + ',' + x))) continue;
   const kx = 111320 * Math.cos(y * rad), ky = 111320; const far = c.population >= 1e5 ? 8000 : 4000, wy = Math.ceil(far / (C * ky)); let b = [far]; const wx = Math.ceil(far / (C * kx)); // the centre of a big city can lie further from a route
-  for (let dy = -wy; dy <= wy; dy++) for (let dx = -wx; dx <= wx; dx++) for (const [i, k] of cell.get(ck(Math.floor(y / C) + 1800 + dy, Math.floor(x / C) + 3600 + dx)) || []) { if (i >= (all === 2 ? Infinity : all ? upto : own)) continue; const p = edges[i].p, ax = (lon[p[k - 1]] - x) * kx, ay = (lat[p[k - 1]] - y) * ky, bx = (lon[p[k]] - x) * kx - ax, by = (lat[p[k]] - y) * ky - ay, L = bx * bx + by * by, t = L ? Math.max(0, Math.min(1, -(ax * bx + ay * by) / L)) : 0, d = Math.hypot(ax + t * bx, ay + t * by); if (d < b[0]) b = [d, i, k, t]; }
+  for (let dy = -wy; dy <= wy; dy++) for (let dx = -wx; dx <= wx; dx++) for (const [i, k] of cell.get(ck(Math.floor(y / C) + 1800 + dy, Math.floor(x / C) + 3600 + dx)) || []) { if (i >= (all === 2 ? wide : all ? upto : own)) continue; const p = edges[i].p, ax = (lon[p[k - 1]] - x) * kx, ay = (lat[p[k - 1]] - y) * ky, bx = (lon[p[k]] - x) * kx - ax, by = (lat[p[k]] - y) * ky - ay, L = bx * bx + by * by, t = L ? Math.max(0, Math.min(1, -(ax * bx + ay * by) / L)) : 0, d = Math.hypot(ax + t * bx, ay + t * by); if (d < b[0]) b = [d, i, k, t]; }
   if (b.length < 2) continue;
   const p = edges[b[1]].p; let tot = 0, at = 0; for (let k = 1; k < p.length; k++) { const s = hav(lat[p[k - 1]], lon[p[k - 1]], lat[p[k]], lon[p[k]]); if (k < b[2]) at += s; else if (k === b[2]) at += s * b[3]; tot += s; }
   const nm = dutch(c.name, c.country); if (all === true && b[1] < own && c.population >= 2000) continue; if (all === 2 && b[1] < upto) continue; known.add(y + ',' + x); const spot = all === 2 && edges[b[1]].at; if (spot) b[1] = spot[1]; (spot ? squares.get(spot[0]).places : all ? better : places).push([nm, c.country, +y.toFixed(4), +x.toFixed(4), c.population, b[1], +(tot ? at / tot : 0).toFixed(4), Math.round(b[0]), ...(nm === c.name ? [] : [c.name])]);
@@ -236,5 +242,5 @@ if (basis) { const texts = new Map(); let size = 0, most = 0; const towns = [];
 const land = [];
 for (const f of world) for (const poly of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) { const r = poly[0]; if (r.some(([, y]) => y > -60)) { let part = []; r.forEach(([x, y], i) => { if (i && Math.abs(x - r[i - 1][0]) > 180 || Math.abs(x) > 179.99) { if (part.length > 1) land.push(part); part = []; } if (Math.abs(x) <= 179.99) part.push([+x.toFixed(2), +y.toFixed(2)]); }); if (part.length > 1) land.push(part); } } // cut at the date line
 write('land.json', land);
-fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, routes: routes.length - journeys - boats, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, near: [...new Set([...number.keys()].map(i => Math.floor(lat[i]) + '_' + Math.floor(lon[i])))], test: !!a.test }]) + '\n');
+fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, extra: EXTRA.filter((_, n) => edges.some(e => e.j === 3 + n)).map(([name]) => name), routes: routes.length - journeys - boats - beyond.size, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, near: [...new Set([...number.keys()].map(i => Math.floor(lat[i]) + '_' + Math.floor(lon[i])))], test: !!a.test }]) + '\n');
 log(Math.round(km), 'km', verts, 'vertices', byLevel);

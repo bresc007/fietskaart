@@ -13,5 +13,12 @@ try {
   const kinds = rows => rows.reduce((o, r) => ({ ...o, [r[4]]: (o[r[4]] || 0) + 1 }), {}), read = f => JSON.parse(fs.readFileSync(path.join(out, f))), main = kinds(read('net.json'));
   assert(main[7] > 30, 'the boats are missing from net.json'); assert(main[5] > 0, 'the shared journey is missing from net.json');
   let regional = 0; for (const f of fs.readdirSync(path.join(out, 'streek'))) { const d = read('streek/' + f); for (const q of d.net ? [d] : Object.values(d)) { const k = kinds(q.net); regional += k[0] || 0; assert(!k[3] && !k[4] && !k[5] && !k[7], f + ' holds a boat, a jump or a journey'); } }
-  assert(regional > 0, 'the regional route is missing from streek/'); console.log('build ok');
+  assert(regional > 0, 'the regional route is missing from streek/');
+  // a planned route and a rough road hang on the main route by one of its nodes: each in a file of its own, and the main route as long as before
+  const metres = f => read(f).reduce((s, r) => s + (r[4] ? 0 : r[2]), 0), before = metres('net.json'), hang = (name, id, tags) => fs.writeFileSync(path.join(dir, 'in', name), zlib.gzipSync(['{"elements": [', JSON.stringify({ type: 'relation', id, tags: { type: 'route', route: 'bicycle', network: 'ncn', name: 'R' + id, ...tags }, members: [{ type: 'way', ref: id }] }) + ',', JSON.stringify({ type: 'way', id, nodes: [10, 2e14 + id, 2e14 + id + 1], geometry: [[51.135, 3.835], [51.2, 3.7], [51.3, 3.7 + id / 100]].map(([lat, lon]) => ({ lat, lon })) }), ']}'].join('\n')));
+  hang('planet-gepland.json.gz', 91, { state: 'proposed' }); hang('planet-ruig.json.gz', 93, { rough: 'yes', description: 'Alleen in de zomer open' });
+  execFileSync('node', ['pipeline/build.mjs', '--mode', 'bike', '--in', path.join(dir, 'in'), '--out', out, '--reizen', path.join(dir, 'reizen.json')], { stdio: ['ignore', 'ignore', 'inherit'] });
+  assert(Math.abs(metres('net.json') - before) < 3, 'an extra layer changed the main network'); assert(!read('net.json').some(r => r[3] & 192));
+  for (const [f, level] of [['gepland.json', 64], ['ruig.json', 128]]) { const q = read(f), on = new Set(read('net.json').flatMap(r => [r[0], r[1]])); assert(q.net.length && q.net.every(r => r[4] === 2 || r[3] === level), f + ' has another level'); assert(q.net.some(r => on.has(r[0]) || on.has(r[1])), f + ' does not hang on the network'); assert(q.net.every(r => r[5].every(i => q.routes.some(([k]) => k === i)))); }
+  assert.equal(read('ruig.json').routes[0][1][4].uitleg, 'Alleen in de zomer open'); console.log('build ok');
 } finally { fs.rmSync(dir, { recursive: true }); }
