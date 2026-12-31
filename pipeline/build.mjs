@@ -1,5 +1,6 @@
 // Turns the raw tiles into a routable network for the page.
 //   node --max-old-space-size=12000 pipeline/build.mjs --mode bike --in raw --out site [--bridge 500] [--reizen site/reizen.json] [--zonder-tochten] [--verbindingen verbindingen/lijnen.json | --zonder-verbindingen]
+import { regions } from './regio.mjs';
 import { bundle } from './bundel.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import readline from 'node:readline'; import { createRequire } from 'node:module';
 import { MODES, args } from './config.mjs';
@@ -267,3 +268,4 @@ for (const f of world) for (const poly of f.geometry.type === 'Polygon' ? [f.geo
 write('land.json', land);
 fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify([{ mode: a.mode || 'bike', title: mode.title, osm: newest, km: Math.round(km), byLevel, extra: EXTRA.filter((_, n) => edges.some(e => e.j === 3 + n)).map(([name]) => name), routes: routes.length - journeys - boats - beyond.size, bridge: BRIDGE, speed: mode.speed, hours: mode.hours, days: mode.days, near: [...new Set([...number.keys()].map(i => Math.floor(lat[i]) + '_' + Math.floor(lon[i])))], test: !!a.test }]) + '\n');
 log(Math.round(km), 'km', verts, 'vertices', byLevel);
+log('regio.json', JSON.stringify(regions(out)));
