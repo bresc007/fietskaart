@@ -14,5 +14,5 @@ for (const [name, [la, lo]] of Object.entries(STARTS)) {
   if (far < MIN_KM * 1000 || on < MIN_SHARE * total || boats < MIN_BOATS) errors.push(name + ' does not get around the world');
 }
 // boats (7) and shared journeys (5, 6) belong to the main network: a square only loads around the start
-const squares = path.join(dir, 'streek'); if (fs.existsSync(path.join(dir, 'streken.json'))) for (const f of fs.readdirSync(squares)) { const d = JSON.parse(fs.readFileSync(path.join(squares, f), 'utf8')); for (const q of d.net ? [d] : Object.values(d)) { const n = q.net.filter(r => r[4] >= 5 && r[4] <= 7).length; if (n) errors.push(`${f}: ${n} boats or journeys in a regional square`); } }
+const squares = path.join(dir, 'streek'); if (fs.existsSync(path.join(dir, 'streken.json'))) for (const f of fs.readdirSync(squares)) { const d = JSON.parse(fs.readFileSync(path.join(squares, f), 'utf8')); for (const q of d.net ? [d] : Object.values(d)) { const own = new Set(q.routes.filter(([, r]) => /^Verbinding .*onze keuze/.test(r[1])).map(([i]) => i)), n = q.net.filter(r => r[4] >= 5 && r[4] <= 7 && !(r[4] === 5 && own.has(r[5][0]))).length; if (n) errors.push(`${f}: ${n} boats or journeys in a regional square`); } }
 if (errors.length) { console.error(errors.slice(0, 12).join('\n') + `\nver: ${errors.length} problems, do not publish`); process.exit(1); } console.log('ver ok');

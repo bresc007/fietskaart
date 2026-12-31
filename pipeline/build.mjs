@@ -116,17 +116,21 @@ if (!a['zonder-boten']) {
 // 3d. connections of our own between loose pieces (verbindingen/lijnen.json): quiet and beautiful roads, chosen by pipeline/verbind.py.
 // Both ends hang on the closest point of the network. They count as a track, so that join() needs no straight jump there.
 const verbindingen = a['zonder-verbindingen'] ? [] : JSON.parse(fs.readFileSync(a.verbindingen || new URL('../verbindingen/lijnen.json', import.meta.url)));
-if (verbindingen.length) {
+let made; const inSquare = new Set(); // edge sets of the connections that belong to a regional route (regio), and so to its square
+function lay(list, junctions) {
+  if (!list.length) return;
   const HOOK = 600, cell = .02, key = (y, x) => Math.floor(y / cell) * 100000 + Math.floor(x / cell), grid = new Map(), put = i => { const k = key(lat[i], lon[i]); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-1) !== i) g.push(i); };
-  for (let i = 0; i < sa.length; i++) if (!sea.has(sa[i]) && !sea.has(sb[i])) { put(sa[i]); put(sb[i]); } for (const w of ways.values()) if (layer(w) === 1) w.n.forEach(put);
+  for (let i = 0; i < sa.length; i++) if (!sea.has(sa[i]) && !sea.has(sb[i])) { put(sa[i]); put(sb[i]); } if (junctions) for (const w of ways.values()) if (layer(w) === 1) w.n.forEach(put);
   const closest = ([y, x]) => { let b = [HOOK, -1]; const w = Math.ceil(HOOK / (cell * 111320 * Math.max(.05, Math.cos(y * rad)))); for (let dy = -1; dy <= 1; dy++) for (let dx = -w; dx <= w; dx++) for (const i of grid.get(key(y + dy * cell, x + dx * cell)) || []) { const d = hav(y, x, lat[i], lon[i]); if (d < b[0]) b = [d, i]; } return b[1]; };
-  let laid = 0; for (const v of verbindingen) {
+  let laid = 0; for (const v of list) {
     const p = v.lijn, u = closest(p[0]), w = closest(p.at(-1)); if (u < 0 || w < 0 || u === w) { log('connection', v.van, '-', v.naar, 'no longer reaches the network'); continue; }
-    const set = setId([routes.length]); routes.push(['', `Verbinding ${v.van} – ${v.naar}, onze keuze, niet bewegwijzerd`, 8, 'https://github.com/bresc007/fietskaart/blob/main/verbindingen/README.md', { uitleg: `Verbinding van onszelf, niet bewegwijzerd en niet nagereden. ${v.waarom}` }]);
-    let o = u; for (const q of p) { const i = lat.length; lat.push(q[0]); lon.push(q[1]); sa.push(o); sb.push(i); ss.push(set); sf.push(TRACK); o = i; } sa.push(o); sb.push(w); ss.push(set); sf.push(TRACK); laid++;
+    const set = setId([routes.length]); if (v.regio) inSquare.add(set); routes.push(['', `Verbinding ${v.van} – ${v.naar}, onze keuze, niet bewegwijzerd`, 8, 'https://github.com/bresc007/fietskaart/blob/main/verbindingen/README.md', { uitleg: `Verbinding van onszelf, niet bewegwijzerd en niet nagereden. ${v.waarom}` }]);
+    let o = u; for (const [k, q] of p.entries()) { let i = made?.get(v)?.[k]; if (i === undefined) { i = lat.length; lat.push(q[0]); lon.push(q[1]); } sa.push(o); sb.push(i); ss.push(set); sf.push(TRACK); o = i; } sa.push(o); sb.push(w); ss.push(set); sf.push(TRACK); laid++;
   }
-  log(laid, 'of', verbindingen.length, 'connections laid');
+  log(laid, 'of', list.length, 'connections laid');
 }
+lay(verbindingen.filter(v => !v.regio), 1);
+made = new Map(verbindingen.filter(v => v.regio).map(v => [v, v.lijn.map(q => { lat.push(q[0]); lon.push(q[1]); return lat.length - 1; })])); // their points now, before the arrays below get their size; laid in step 4d
 const NN = lat.length;
 function adjacency() { const h = new Int32Array(NN + 1); for (let i = 0; i < sa.length; i++) { h[sa[i] + 1]++; h[sb[i] + 1]++; } for (let i = 0; i < NN; i++) h[i + 1] += h[i]; const p = h.slice(), l = new Int32Array(sa.length * 2); for (let i = 0; i < sa.length; i++) { l[p[sa[i]]++] = i; l[p[sb[i]]++] = i; } return [h, l]; }
 let [h, l] = adjacency();
@@ -190,7 +194,7 @@ for (let i = 0; i < base; i++) if (sf[i] === 3) sf[i] = 4; for (const [u, v] of 
 log(sa.length - base, 'junction segments,', number.size, 'of', numbers.length, 'numbers in use');
 
 // 4d. the regional routes: loose ends join up over a short distance, but pieces that stay loose get no straight jumps
-const wild = sa.length; if (basis) { segments(2); [h, l] = adjacency(); for (let i = wild; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(200, s => s >= wild)) { sa.push(u); sb.push(v); ss.push(none); sf.push(11); } [h, l] = adjacency(); log(sa.length - wild, 'regional segments'); }
+const wild = sa.length; if (basis) { segments(2); lay(verbindingen.filter(v => v.regio)); [h, l] = adjacency(); for (let i = wild; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(200, s => s >= wild)) { sa.push(u); sb.push(v); ss.push(none); sf.push(11); } [h, l] = adjacency(); log(sa.length - wild, 'regional segments'); }
 // 4e. the extra layers in the same way, each without the others: what hangs on another layer comes loose when someone switches that one off
 const LINK = 20, LEAP = 30, FAR = 800000;
 function hang(from) { // a piece that is still loose gets one straight jump to the signposted network, if that is not too far; one jump a piece, so no short cuts
@@ -210,9 +214,9 @@ const num = i => id[i] < 0 ? (id[i] = nc++) : id[i];
 function walk(u, s) { const pts = [u], first = s; let len = 0, c = u; for (;;) { done[s] = 1; const v = sa[s] === c ? sb[s] : sa[s]; len += hav(lat[c], lon[c], lat[v], lon[v]); pts.push(v); c = v; if (isNode(c) || c === u) break; const n = l[h[c]] === s ? l[h[c] + 1] : l[h[c]]; if (done[n]) break; s = n; } edges.push({ u: num(u), v: num(c), len, s: ss[first], f: sf[first], pts }); }
 for (let i = 0; i < NN; i++) if (isNode(i)) for (let k = h[i]; k < h[i + 1]; k++) if (!done[l[k]]) walk(i, l[k]);
 for (let s = 0; s < sa.length; s++) if (!done[s]) walk(sa[s], s); // closed loops
-for (const e of edges) e.j = e.f === 5 || e.f === 6 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; for (const e of edges) { const r = sets[e.s]; if (!e.j && (e.f === 11 || r.length && basis && r[0] >= basis && r[0] < JUNCTION)) e.j = r.includes(JUNCTION) ? 1 : 2; const g = e.f >= LINK ? 2 + e.f % 10 : beyond.get(r[0]); if (g) e.j = 1 + g; } edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length, upto = edges.filter(e => e.j < 2).length, wide = edges.filter(e => e.j < 3).length;
+for (const e of edges) e.j = e.f === 5 || e.f === 6 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; for (const e of edges) { const r = sets[e.s]; if (!e.j && (e.f === 11 || r.length && basis && r[0] >= basis && r[0] < JUNCTION || inSquare.has(e.s))) e.j = r.includes(JUNCTION) ? 1 : 2; const g = e.f >= LINK ? 2 + e.f % 10 : beyond.get(r[0]); if (g) e.j = 1 + g; } edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length, upto = edges.filter(e => e.j < 2).length, wide = edges.filter(e => e.j < 3).length;
 for (const e of edges) { const from = oneWay.get(e.s); if (from === undefined) continue; if (e.pts.at(-1) === from) { e.pts.reverse(); [e.u, e.v] = [e.v, e.u]; } if (e.pts[0] !== from) throw new Error('a one-way boat is cut in pieces'); e.one = 1; }
-for (const e of edges) if (e.j === 2 && e.f !== 11 && e.f > 1) throw new Error('a boat or a shared journey ended up among the regional routes, which only load around the start');
+for (const e of edges) if (e.j === 2 && e.f !== 11 && e.f > 1 && !inSquare.has(e.s)) throw new Error('a boat or a shared journey ended up among the regional routes, which only load around the start');
 log(edges.length, 'edges, of which', own, 'without junctions,', nc, 'nodes');
 
 // 6. simplify and write
@@ -234,8 +238,8 @@ fs.mkdirSync(out, { recursive: true }); const write = (n, r) => { fs.writeFileSy
 // 6b. the regional routes per square of 5 by 5 degrees, so that a phone only fetches the ones around its start. An edge is in the square of its middle point;
 // the nodes are numbered through all files, so routes stay connected over the border of a square. Routes that only occur here are listed here.
 const SQUARE = 5, squares = new Map(), kept = new Set(); rows.slice(0, upto).forEach(r => r[5].forEach(x => kept.add(x)));
-const index = new Map(); { let n = 0; for (let i = 0; i < routes.length; i++) if (i < (basis || Infinity) || i >= JUNCTION || kept.has(i)) index.set(i, n++); const main = [...index.keys()].map(i => routes[i]); for (let i = 0; i < routes.length; i++) if (!index.has(i)) index.set(i, n++); for (const r of rows) r[5] = r[5].map(x => index.get(x)); write('routes.json', main); }
-const back = new Map([...index].map(([i, n]) => [n, i])), mainRoutes = [...index].filter(([i]) => i < (basis || Infinity) || i >= JUNCTION || kept.has(i)).length;
+const local = new Set([...inSquare].map(q => sets[q][0])), general = i => i < (basis || Infinity) || i >= JUNCTION && !local.has(i) || kept.has(i), index = new Map(); { let n = 0; for (let i = 0; i < routes.length; i++) if (general(i)) index.set(i, n++); const main = [...index.keys()].map(i => routes[i]); for (let i = 0; i < routes.length; i++) if (!index.has(i)) index.set(i, n++); for (const r of rows) r[5] = r[5].map(x => index.get(x)); write('routes.json', main); }
+const back = new Map([...index].map(([i, n]) => [n, i])), mainRoutes = [...index].filter(([i]) => general(i)).length;
 write('net.json', rows.slice(0, own)); write('knoop-net.json', rows.slice(own, upto)); write('knoop-punten.json', [...number].filter(([i]) => id[i] >= 0).map(([i, ref]) => [id[i], ref]));
 EXTRA.forEach(([name], n) => { const q = rows.filter((_, i) => edges[i].j === 3 + n), rs = new Set(q.flatMap(r => r[5])); if (!q.length) return; const f = path.join(out, name + '.json'); fs.writeFileSync(f, JSON.stringify({ net: q, routes: [...rs].map(x => [x, routes[back.get(x)]]) })); log(name + '.json', q.length, (fs.statSync(f).size / 1e6).toFixed(1) + ' MB,', Math.round(q.reduce((s, r) => s + r[2], 0) / 1000), 'km'); });
 for (let i = upto; i < wide; i++) { const p = edges[i].p, m = p[p.length >> 1], k = Math.floor(lat[m] / SQUARE) * SQUARE + '_' + Math.floor(lon[m] / SQUARE) * SQUARE; let q = squares.get(k); if (!q) squares.set(k, q = { net: [], routes: new Map(), places: [] }); edges[i].at = [k, q.net.length]; q.net.push(rows[i]); for (const x of rows[i][5]) if (x >= mainRoutes) q.routes.set(x, routes[back.get(x)]); }

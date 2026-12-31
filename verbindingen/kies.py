@@ -70,13 +70,19 @@ def main():
         if not ok: why[hard(j['opties'][0],j['m']) or 'haakt niet aan']+=1; continue
         ok.sort(key=lambda q:-q[0]); L.append((j,ok))
     L.sort(key=lambda q:-q[0]['km']/(q[0]['m']/1000+3)); G=[]
+    from exporteer import goed
+    past=lambda o,p:goed({**o,'delen':p,'score':score(p)})
     for j,ok in L:
         best=None
         for s,o in ok:
             if s<ok[0][0]-12: continue
-            t=trace(o['line']) if s+20>=55 else None; p=parts(o,t and t[0]*1.+.4*max(0,t[1]-t[0])); q=score(p)
-            if best is None or q>best[0]: best=(q,o,p,t)
-        q,o,p,t=best; a,b=o['line'][0],o['line'][-1]; n=town(*a); m=town(*b,no=n); G.append(dict(id=j['id'],A=j['A'],B=j['B'],a=j['a'],b=j['b'],sprong=j['m'],winst=j['km'],score=round(q,1),delen={k:round(v,2) for k,v in p.items()},gps=t,van=n,naar=m,**o))
-    json.dump(G,open(D+'keuze.json','w')); print('trace requests',N,'chosen',len(G),dict(why)); s=np.array([g['score'] for g in G]); print(np.histogram(s,[0,30,40,45,50,55,60,65,70,80,100])); print('with traces',sum(g['gps'] is not None for g in G),'cycling >30%',sum(bool(g['gps']) and g['gps'][0]>.3 for g in G))
+            p=parts(o); t=None
+            if not past(o,p) and past(o,{**p,'fietsers':1}) and not(best and best[0]): # only where traces decide
+                t=trace(o['line']); p=parts(o,t and t[0]*1.+.4*max(0,t[1]-t[0])) if t else p
+            q=(past(o,p),score(p),o,p,t)
+            if best is None or q[:2]>best[:2]: best=q
+        best=best[1:]
+        q,o,p,t=best; a,b=o['line'][0],o['line'][-1]; n=town(*a); m=town(*b,no=n); G.append(dict(id=j['id'],A=j['A'],B=j['B'],a=j['a'],b=j['b'],regio=j.get('regio',0),sprong=j['m'],winst=j['km'],score=round(q,1),delen={k:round(v,2) for k,v in p.items()},gps=t,van=n,naar=m,**o))
+    json.dump(G,open(D+(sys.argv[3] if len(sys.argv)>3 else 'keuze.json'),'w')); print('trace requests',N,'chosen',len(G),dict(why)); s=np.array([g['score'] for g in G]); print(np.histogram(s,[0,30,40,45,50,55,60,65,70,80,100])); print('with traces',sum(g['gps'] is not None for g in G),'cycling >30%',sum(bool(g['gps']) and g['gps'][0]>.3 for g in G))
     print({k:round(float(np.mean([g['delen'][k] for g in G])),2) for k in WEIGHT})
 if __name__=='__main__': main()

@@ -29,17 +29,17 @@ def waarom(g):
     return '. '.join(z) + '.'
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('--batch', type=int, default=150); p.add_argument('--opnieuw', action='store_true'); a = p.parse_args(); f = os.path.join(HIER, 'lijnen.json')
+    p = argparse.ArgumentParser(); p.add_argument('--batch', type=int, default=150); p.add_argument('--opnieuw', action='store_true'); p.add_argument('--keuze', default='keuze.json'); a = p.parse_args(); f = os.path.join(HIER, 'lijnen.json')
     oud = json.load(open(f)) if os.path.exists(f) and not a.opnieuw else []; ids = {v['id'] for v in oud}; weg = set(json.load(open(os.path.join(HIER, 'afgekeurd.json')))) if os.path.exists(os.path.join(HIER, 'afgekeurd.json')) else set()
     atlas = json.load(open(os.path.join(WERK, 'landen.json'))); vorm = [shapely.from_geojson(json.dumps(x['geometry'])) for x in atlas]; boom = STRtree(vorm)
     def land(lon, lat): i = boom.nearest(shapely.Point(lon, lat)); return atlas[i]['naam']
     nieuw = []
-    for g in json.load(open(os.path.join(WERK, 'keuze.json'))):
+    for g in json.load(open(os.path.join(WERK, a.keuze))):
         if g['id'] in ids or g['id'] in weg or not goed(g): continue
         l = land(*g['line'][len(g['line']) // 2])
         if l in AFGERADEN: continue
         k = np.cos(np.radians(g['line'][0][1])); s = shapely.simplify(shapely.LineString([(x * k, y) for x, y in g['line']]), 12 / 111320)
-        nieuw.append({'id': g['id'], 'van': g['van'] or 'onderweg', 'naar': g['naar'] or 'onderweg', 'land': l, 'km': g['km'], 'sprong': round(g['sprong'] / 1000, 1), 'score': round(g['score']), 'delen': g['delen'], 'waarom': waarom(g), 'gelegd': datetime.date.today().isoformat(), 'lijn': [[round(y, 5), round(x / k, 5)] for x, y in s.coords]})
+        nieuw.append({'id': g['id'], 'van': g['van'] or 'onderweg', 'naar': g['naar'] or 'onderweg', 'land': l, **({'regio': 1} if g.get('regio') else {}), 'km': g['km'], 'sprong': round(g['sprong'] / 1000, 1), 'score': round(g['score']), 'delen': g['delen'], 'waarom': waarom(g), 'gelegd': datetime.date.today().isoformat(), 'lijn': [[round(y, 5), round(x / k, 5)] for x, y in s.coords]})
         if len(nieuw) >= a.batch: break
     json.dump(oud + nieuw, open(f + '.tmp', 'w'), ensure_ascii=False, separators=(',', ':')); t = open(f + '.tmp').read().replace('},{"id"', '},\n{"id"'); open(f, 'w').write(t + '\n'); os.remove(f + '.tmp')
     print(len(nieuw), 'new,', len(oud) + len(nieuw), 'in all,', round(sum(v['km'] for v in nieuw)), 'km new;', round(os.path.getsize(f) / 1e6, 2), 'MB')

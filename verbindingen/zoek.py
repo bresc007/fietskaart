@@ -166,7 +166,7 @@ def do(job):
     global NET
     t0=time.time(); NET=NET or Net(); pa.default_memory_pool().release_unused()
     try:
-        (la,lo),(lb,lp)=job['a'],job['b']; s=job['m']; pad=max(3000,min(15000,.45*s))/111320; co=max(.1,math.cos(math.radians((la+lb)/2))); box=(min(lo,lp)-pad/co,min(la,lb)-pad,max(lo,lp)+pad/co,max(la,lb)+pad)
+        (la,lo),(lb,lp)=job['a'],job['b']; s=job['m']; pad=max(3000 if s>1000 else 1500,min(15000,.45*s))/111320; co=max(.1,math.cos(math.radians((la+lb)/2))); box=(min(lo,lp)-pad/co,min(la,lb)-pad,max(lo,lp)+pad/co,max(la,lb)+pad)
         inb=shapely.box(*box); clip=lambda L:[x for x in (shapely.LineString(l) for l in L) if x.intersects(inb)]
         A=clip(NET.lines(job['A'],box)); B=clip(NET.lines(job['B'],box)); g=graph(box,clip(NET.tracks(box)))
         if g is None: return {**job,'fout':'geen wegen'}
@@ -184,7 +184,7 @@ def do(job):
     except Exception: return {**job,'fout':'err','err':traceback.format_exc()[-900:]}
 class Net:
     def __init__(s):
-        s.E=pickle.load(open(D+'netwerk.pickle','rb')); s.bb=s.E['bb']; s.comp=s.E['comp']; s.g=s.E['g']; s.tb=s.E['tb']; s.tl=s.E['tl']
+        s.E=pickle.load(open(D+os.environ.get('NETWERK','netwerk')+'.pickle','rb')); s.bb=s.E['bb']; s.comp=s.E['comp']; s.g=s.E['g']; s.tb=s.E['tb']; s.tl=s.E['tl']
     def hit(s,b,x): return np.flatnonzero((b[:,2]>x[0])&(b[:,0]<x[2])&(b[:,3]>x[1])&(b[:,1]<x[3]))
     def lines(s,c,x): return [decode(s.g[i]) for i in s.hit(s.bb,x) if s.comp[i]==c]
     def tracks(s,x): return [s.tl[i] for i in s.hit(s.tb,x)]
