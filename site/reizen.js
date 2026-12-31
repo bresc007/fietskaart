@@ -13,14 +13,14 @@
   const link = (text, u) => web(u) ? el('a', text, { href: u, target: '_blank', rel: 'noopener' }) : null;
   function start() {
     const nets = document.querySelectorAll('#opts .nets'); if (!window.Kaart || !nets.length) return;
-    box = el('div', '', { id: 'reizen', hidden: true }); [...nets].at(-1).after(box); document.head.append(el('style', css)); Kaart.layers.push({ draw, tap });
-    fetch('reizen.json').then(r => r.ok ? r.json() : null).then(d => {
+    box = el('div', '', { id: 'reizen', hidden: true }); [...nets].at(-1).after(box); document.head.append(el('style', css)); Kaart.layers.push({ draw, find, close });
+    Kaart.ready.then(() => fetch('reizen.json')).then(r => r.ok ? r.json() : null).then(d => {
       if (!d?.reizen?.length) return;
       all = d.reizen.map(r => { const b = [1, 1, 0, 0], lines = r.delen.map(([by, , line]) => { const p = decode(line); for (let i = 0; i < p.length; i += 2) { b[0] = Math.min(b[0], p[i]); b[1] = Math.min(b[1], p[i + 1]); b[2] = Math.max(b[2], p[i]); b[3] = Math.max(b[3], p[i + 1]); } return { by, p }; }); return { ...r, lines, b }; });
-      const tick = el('input', '', { type: 'checkbox', id: 'n-reis' }), label = el('label'), list = el('div', '', { hidden: true });
-      label.append(tick, 'Fietsreizen van anderen tonen'); tick.onchange = () => { on = tick.checked; list.hidden = !on; if (!on) close(); Kaart.redraw(); };
+      const tick = el('input', '', { type: 'checkbox', id: 'n-reis' }), label = el('label'), list = el('div', '', { hidden: !(on = Kaart.wants('reis')) }); tick.checked = on;
+      label.append(tick, 'Fietsreizen van anderen tonen'); tick.onchange = () => { on = tick.checked; Kaart.keep('reis', on); Kaart.legend('reis', on); list.hidden = !on; if (!on) close(); Kaart.redraw(); };
       for (const r of all) list.append(el('button', `${r.titel}, ${nf.format(r.km)} km`, { type: 'button', onclick: () => { show(r); Kaart.frame?.(r.b); Kaart.redraw(); } }));
-      box.replaceChildren(label, list); box.hidden = false;
+      box.replaceChildren(label, list); box.hidden = false; Kaart.legend('reis', on); Kaart.redraw();
     }).catch(e => console.error('reizen.json', e));
   }
   function show(r) {
@@ -35,15 +35,15 @@
   }
   function close() { open = null; if (card) card.hidden = true; }
   function trace(cx, p, { sx, sy }) { let X = 0, Y = 0; for (let i = 0; i < p.length; i += 2) { const x = sx(p[i]), y = sy(p[i + 1]); if (!i || Math.abs(p[i] - p[i - 2]) > .5) cx.moveTo(x, y); else if (Math.abs(x - X) + Math.abs(y - Y) > 1.5 || i === p.length - 2) cx.lineTo(x, y); else continue; X = x; Y = y; } }
-  function draw(cx, map) {
-    if (!on) return; const lw = Math.max(1, Math.min(5, 1.7 + Math.log2(map.k / 9000) * .45)); cx.save(); cx.strokeStyle = getComputedStyle(box.querySelector('input')).accentColor;
-    for (const r of all) for (const dashed of [false, true]) { cx.setLineDash(dashed ? [2, 7] : []); cx.lineWidth = lw * (r === open ? 1.9 : 1.1); cx.beginPath(); for (const l of r.lines) if ((l.by !== 'fiets') === dashed) trace(cx, l.p, map); cx.stroke(); }
+  function draw(cx, map, top) {
+    if (!on || top && !open) return; const lw = Math.max(1, Math.min(5, 1.7 + Math.log2(map.k / 9000) * .45)); cx.save(); cx.strokeStyle = getComputedStyle(box.querySelector('input')).accentColor;
+    for (const r of top ? [open] : all) for (const dashed of [false, true]) { cx.setLineDash(dashed ? [2, 7] : []); cx.lineWidth = lw * (r === open ? 1.9 : 1.1); cx.beginPath(); for (const l of r.lines) if ((l.by !== 'fiets') === dashed) trace(cx, l.p, map); cx.stroke(); }
     cx.restore();
   }
-  function tap(x, y, map) { // true when the tap was on a journey
+  function find(x, y, map) { // the journey under a tap
     let hit = null, best = 10; if (on) for (const r of all) for (const { p } of r.lines) for (let i = 2; i < p.length; i += 2) {
       if (Math.abs(p[i] - p[i - 2]) > .5) continue; const a = map.sx(p[i - 2]) - x, b = map.sy(p[i - 1]) - y, c = map.sx(p[i]) - x - a, d = map.sy(p[i + 1]) - y - b, t = Math.max(0, Math.min(1, -(a * c + b * d) / (c * c + d * d || 1))), q = Math.hypot(a + t * c, b + t * d); if (q < best) { best = q; hit = r; } }
-    if (hit) show(hit); else close(); return !!hit;
+    return hit && { label: 'Fietsreis: ' + hit.titel, show: () => { show(hit); Kaart.redraw(); } };
   }
   start();
 })();

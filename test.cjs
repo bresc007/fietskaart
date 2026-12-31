@@ -45,3 +45,7 @@ near(E.reach(J, { e: 0, t: .4 }, 15).D[5], 91000); assert.equal(E.reach(J, { e: 
   near(E.reach(T, { e: I.E.length - 1, t: 1 }, 47).D[1], 7000 + j.len + 10000); assert.equal(E.reach(T, { e: I.E.length - 1, t: 1 }, 39).D[1], Infinity); // jumps off
 }
 console.log('engine ok');
+{ // the map opens at a random place, but never in a country that mooi/routes.json marks with a negative travel advice
+  const fs = require('fs'), path = require('path'), list = JSON.parse(fs.readFileSync(path.join(__dirname, 'mooi/routes.json'))), away = new Set(/AWAY = new Set\('([^']+)'/.exec(fs.readFileSync(path.join(__dirname, 'site/app.js'), 'utf8'))[1].split(' '));
+  const missing = [...new Set((list.routes || list).filter(r => r.reisadvies && !away.has(r.land)).map(r => r.land))]; if (missing.length) throw Error('add to AWAY in site/app.js: ' + missing.join(' ')); console.log('ok random start leaves out countries with a negative travel advice');
+}
