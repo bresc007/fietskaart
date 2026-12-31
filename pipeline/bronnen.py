@@ -1,5 +1,5 @@
 """Makes site/bronnen.json, the list behind the tab "Blog" (site/blog.html): every source link we know, from
-mooi/routes.json (routes and open data) and pipeline/boten.json (boats). pipeline/mooi.py runs this too.
+mooi/routes.json (routes and open data), officieel/bronnen.json (official routes on the map) and pipeline/boten.json (boats). pipeline/mooi.py runs this too.
 Run it by hand after a change in boten.json. The journeys are not in here: the page reads reizen.json itself.
   python3 pipeline/bronnen.py
 """
@@ -12,7 +12,7 @@ BLOGS = dict(x.split('=') for x in '''backpackadventures.org=Backpack Adventures
 
 def host(u): return urlparse(u).netloc.lower().removeprefix('www.')
 
-def collect(lands, boats, dead=()):  # dead: links that answered 404 or 410 (mooi/dode-links.json), left out of the list
+def collect(lands, boats, dead=(), official=()):  # dead: links that answered 404 or 410 (mooi/dode-links.json), left out of the list
     routes, data, blogs = [], {}, {}
     def blog(u, about, land=None):
         if host(u) in BLOGS:
@@ -34,12 +34,13 @@ def collect(lands, boats, dead=()):  # dead: links that answered 404 or 410 (moo
             if o['url'].startswith(('https://', 'http://')) and o['url'] not in dead: data.setdefault(o['url'], {'land': e['land'], 'naam': o['naam'], 'url': o['url'], **({'licentie': o['licentie']} if o.get('licentie') else {})})
     for b in boats: blog(b['bron'], f"Boot {b['van']} - {b['naar']}")
     return {'routes': routes, 'data': list(data.values()),
+            'officieel': [{'land': b['land'], 'naam': b['naam'], 'uitgever': b['uitgever'], 'url': b['bron'], 'licentie': b['licentie'], 'licentieUrl': b['licentie_url'], 'vermelding': b['vermelding'].format(dag=b['opgehaald'])} for b in official if not b.get('uit')],
             'boten': [{k: b[k] for k in ('van', 'naar', 'door', 'fiets', 'bron', 'nagekeken')} for b in boats],
             'blogs': [{'naam': BLOGS[h], 'site': h, 'stukken': [{'url': u, 'over': o} for u, o in p.items()]} for h, p in sorted(blogs.items(), key=lambda x: BLOGS[x[0]].lower())]}
 
 def write(out='site/bronnen.json'):
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-    d = collect(json.load(open(os.path.join(root, 'mooi/routes.json'))), json.load(open(os.path.join(root, 'pipeline/boten.json'))), json.load(open(os.path.join(root, 'mooi/dode-links.json'))))
+    d = collect(json.load(open(os.path.join(root, 'mooi/routes.json'))), json.load(open(os.path.join(root, 'pipeline/boten.json'))), json.load(open(os.path.join(root, 'mooi/dode-links.json'))), json.load(open(os.path.join(root, 'officieel/bronnen.json'))))
     with open(out, 'w') as h: json.dump(d, h, ensure_ascii=False, separators=(',', ':'))
     print(out, {k: len(v) for k, v in d.items()})
 
