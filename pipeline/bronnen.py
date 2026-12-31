@@ -1,4 +1,4 @@
-"""Makes site/bronnen.json, the list behind the tab "Blog" (site/blog.html): every source link we know, from
+"""Makes site/bronnen.json and site/verhalen.json, the lists behind the tab "Blog" (site/blog.html): every source link we know, from
 mooi/routes.json (routes and open data), officieel/bronnen.json (official routes on the map) and pipeline/boten.json (boats). pipeline/mooi.py runs this too.
 Run it by hand after a change in boten.json. The journeys are not in here: the page reads reizen.json itself.
   python3 pipeline/bronnen.py
@@ -43,6 +43,11 @@ def write(out='site/bronnen.json'):
     d = collect(json.load(open(os.path.join(root, 'mooi/routes.json'))), json.load(open(os.path.join(root, 'pipeline/boten.json'))), json.load(open(os.path.join(root, 'mooi/dode-links.json'))), json.load(open(os.path.join(root, 'officieel/bronnen.json'))))
     with open(out, 'w') as h: json.dump(d, h, ensure_ascii=False, separators=(',', ':'))
     print(out, {k: len(v) for k, v in d.items()})
+    # Stories, clubs and websites per country (mooi/verhalen.json) go to their own file, so the tab opens before they are in. The ridden roads are for us, not for the page.
+    stories = [{k: v for k, v in s.items() if k != 'wegen'} for s in json.load(open(os.path.join(root, 'mooi/verhalen.json')))]
+    out = os.path.join(os.path.dirname(out), 'verhalen.json')
+    with open(out, 'w') as h: json.dump(stories, h, ensure_ascii=False, separators=(',', ':'))
+    print(out, len(stories), 'stories')
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(); p.add_argument('--out', default='site/bronnen.json'); write(p.parse_args().out)
