@@ -123,7 +123,7 @@ const find = x => { while (comp[x] !== x) x = comp[x] = comp[comp[x]]; return x;
 for (let i = 0; i < sa.length; i++) if (!oneWay.has(ss[i])) comp[find(sa[i])] = find(sb[i]);
 const CELL = 0.01, ck = (y, x) => y * 100000 + x, used = i => h[i + 1] > h[i];
 let bridged = 0;
-function bridge(BRIDGE, loose) {
+function bridge(BRIDGE, loose, own = () => false) { // own: a node of the same extra layer, no reason to stop looking for the network
 const grid = new Map(), extra = [];
 for (let i = 0; i < NN; i++) if (used(i)) { const k = ck(Math.floor(lat[i] / CELL) + 9000, Math.floor(lon[i] / CELL) + 18000); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(i); }
 function near(from, to, max) { // is `to` within `max` metres over the network?
@@ -136,7 +136,7 @@ for (let i = 0; i < NN; i++) if (h[i + 1] - h[i] === 1 && loose(l[h[i]])) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -wx; dx <= wx; dx++) for (const j of grid.get(ck(y + dy, x + dx)) || []) if (j !== i) { const d = hav(lat[i], lon[i], lat[j], lon[j]); if (d <= BRIDGE) c.push([d, j]); }
   c.sort((p, q) => p[0] - q[0]);
   let done = 0; const tried = new Set();
-  for (const [d, j] of c) { const other = find(i) !== find(j), key = find(j); if (other ? true : (!tried.has(key) && tried.add(key) && !near(i, j, Math.max(1500, d * 5)))) { extra.push([i, j]); comp[find(i)] = find(j); bridged++; done = 1; } if (done) break; }
+  for (const [d, j] of c) { const other = find(i) !== find(j), key = find(j); if (!other && own(j)) continue; if (other ? true : (!tried.has(key) && tried.add(key) && !near(i, j, Math.max(1500, d * 5)))) { extra.push([i, j]); comp[find(i)] = find(j); bridged++; done = 1; } if (done) break; }
 }
 return extra;
 }
@@ -177,7 +177,7 @@ log(sa.length - base, 'junction segments,', number.size, 'of', numbers.length, '
 
 // 4d. the regional routes: loose ends join up over a short distance, but pieces that stay loose get no straight jumps
 const wild = sa.length; if (basis) { segments(2); [h, l] = adjacency(); for (let i = wild; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(200, s => s >= wild)) { sa.push(u); sb.push(v); ss.push(none); sf.push(11); } [h, l] = adjacency(); log(sa.length - wild, 'regional segments'); }
-// 4e. the extra layers, one after the other, in the same way
+// 4e. the extra layers in the same way, each without the others: what hangs on another layer comes loose when someone switches that one off
 const LINK = 20, LEAP = 30, FAR = 800000;
 function hang(from) { // a piece that is still loose gets one straight jump to the signposted network, if that is not too far; one jump a piece, so no short cuts
   const count = new Map(), net = new Uint8Array(NN), cells = new Map(), out = []; for (let i = 0; i < NN; i++) if (used(i)) { const c = find(i); count.set(c, (count.get(c) || 0) + 1); } const main = [...count].sort((p, q) => q[1] - p[1])[0][0], at = i => ck(Math.floor(lat[i]) + 90, Math.floor(lon[i]) + 180);
@@ -186,7 +186,8 @@ function hang(from) { // a piece that is still loose gets one straight jump to t
   for (const vs of loose.values()) { let b = [FAR]; for (const v of vs) { const w = Math.ceil(7.2 / Math.max(.1, Math.cos(lat[v] * rad))), k = at(v); for (let dy = -8; dy <= 8; dy++) for (let dx = -w; dx <= w; dx++) for (const i of cells.get(k + dy * 100000 + dx) || []) { if (Math.abs(lat[i] - lat[v]) * 111000 > b[0]) continue; const d = hav(lat[v], lon[v], lat[i], lon[i]); if (d < b[0]) b = [d, v, i]; } } if (b.length > 1) out.push([b[1], b[2]]); }
   log(loose.size, 'loose pieces,', out.length, 'jumps'); return out;
 }
-EXTRA.forEach(([name, , reach], n) => { const from = sa.length; segments(3 + n); if (sa.length === from) return; [h, l] = adjacency(); for (let i = from; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(reach, s => s >= from)) { sa.push(u); sb.push(v); ss.push(none); sf.push(LINK + n); } [h, l] = adjacency(); for (const [u, v] of hang(from)) { sa.push(u); sb.push(v); ss.push(none); sf.push(LEAP + n); } [h, l] = adjacency(); log(sa.length - from, 'segments', name); });
+const aside = [], comp0 = comp.slice(); EXTRA.forEach(([name, , reach], n) => { const from = sa.length; segments(3 + n); if (sa.length === from) return; comp.set(comp0); [h, l] = adjacency(); for (let i = from; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(reach, s => s >= from, j => { for (let k = h[j]; k < h[j + 1]; k++) if (l[k] < from) return false; return true; })) { sa.push(u); sb.push(v); ss.push(none); sf.push(LINK + n); } [h, l] = adjacency(); for (const [u, v] of hang(from)) { sa.push(u); sb.push(v); ss.push(none); sf.push(LEAP + n); } [h, l] = adjacency(); log(sa.length - from, 'segments', name, sf.filter(f => f === LINK + n).length, 'links'); aside.push([sa, sb, ss, sf].map(q => q.splice(from))); });
+for (const part of aside) [sa, sb, ss, sf].forEach((q, k) => { for (const v of part[k]) q.push(v); }); [h, l] = adjacency();
 
 // 5. merge chains of nodes into edges
 const isNode = i => { const d = h[i + 1] - h[i]; if (!d) return false; if (d !== 2 || number.has(i)) return true; const p = l[h[i]], q = l[h[i] + 1]; return ss[p] !== ss[q] || sf[p] !== sf[q]; };
