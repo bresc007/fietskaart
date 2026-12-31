@@ -127,7 +127,7 @@ const within = (x, y) => { const a = Math.floor(Engine.unmy(y)), o = Math.floor(
 const again = (xy, name) => { const p = places.find(p => p.name === name && Math.hypot(p.x - xy[0], p.y - xy[1]) < .001); return p ? { e: p.e, t: p.t } : Engine.nearest(G, xy[0], xy[1], .001, 39); };
 function use(net) { // change to another network and keep the start and the destination in place
   const old = G; G = net.G; places = net.places; const t = trip, same = (at, xy, name) => { const i = old.E[at.e] === G.E[at.e] ? at.e : -1; return i >= 0 && (G.E[i].lv & mask()) ? at : again(xy, name); };
-  trip = null; if (start) { const at = same(start, start.xy, start.name); if (at) start = { ...start, e: at.e, t: at.t, xy: Engine.point(G.E[at.e], at.t) }; } calc(); if (t) { if (!t.at) trip = t; else { const at = same(t.at, t.xy, t.given); if (at) openTrip(at, t.given); else $('trip').hidden = true; } }
+  trip = null; if (start) { const at = same(start, start.xy, start.name) || Engine.nearest(G, ...start.xy, .05, mask()); start = at ? { ...start, e: at.e, t: at.t, xy: Engine.point(G.E[at.e], at.t) } : null; } calc(); if (t) { if (!t.at) trip = t; else { const at = same(t.at, t.xy, t.given); if (at) openTrip(at, t.given); else $('trip').hidden = true; } }
 }
 // Regional routes come in squares of 5 by 5 degrees. The reach always counts the ones around the start, wherever someone looks, so the
 // same start gives the same answer; squares that are only looked at are drawn, but don't count.
