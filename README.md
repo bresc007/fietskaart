@@ -57,7 +57,7 @@ Lange reizen die mensen zelf reden en onder een open licentie deelden, als apart
 
 ## Blog
 
-`site/blog.html` toont alle bronnen en links per categorie. De lijst komt uit `site/bronnen.json`, dat `python3 pipeline/bronnen.py` maakt uit `mooi/routes.json` en `pipeline/boten.json`; `pipeline/mooi.py` doet dat vanzelf mee. Publiceer `bronnen.json` dus samen met `mooi.json`. De fietsreizen leest de pagina rechtstreeks uit `reizen.json`. Welke sites als blog of magazine tellen, staat in `BLOGS` in `pipeline/bronnen.py`.
+`site/blog.html` toont alle bronnen en links per categorie. De lijst komt uit `site/bronnen.json`, dat `python3 pipeline/bronnen.py` maakt uit `mooi/routes.json` en `pipeline/boten.json`; `pipeline/mooi.py` doet dat vanzelf mee. Publiceer `bronnen.json` dus samen met `mooi.json`. De fietsreizen leest de pagina rechtstreeks uit `reizen.json`. Welke sites als blog of magazine tellen, staat in `BLOGS` in `pipeline/bronnen.py`. Links in `mooi/dode-links.json` gaven op 31 december 2026 een 404 of 410 en blijven weg.
 
 ## Bestanden
 
