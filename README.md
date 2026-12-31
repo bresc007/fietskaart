@@ -97,7 +97,7 @@ De gegevensbestanden die de pipeline maakt (`net.json`, `routes.json`, `places.j
     pip install numpy scipy geopandas orjson
     python3 pipeline/officieel.py --in raw --out raw --cache officieel-cache
 
-Dat geeft `raw/planet-officieel.json.gz` en `raw/planet-regional-officieel.json.gz`, die `build.mjs` vanzelf meeneemt, en `raw/officieel.json` met het aantal kilometer per bron. Met `--vers` haalt het alles opnieuw op; pas dan ook `opgehaald` aan in de lijst. Een bron met `uit` doet niet mee, met de reden erbij.
+Ook `npm test` heeft `numpy` en `shapely` nodig (`shapely` komt mee met `geopandas`). Het script geeft `raw/planet-officieel.json.gz` en `raw/planet-regional-officieel.json.gz`, die `build.mjs` vanzelf meeneemt, en `raw/officieel.json` met het aantal kilometer per bron. Met `--vers` haalt het alles opnieuw op; pas dan ook `opgehaald` aan in de lijst. Een bron met `uit` doet niet mee, met de reden erbij.
 
 ## Mooie routes per land
 
