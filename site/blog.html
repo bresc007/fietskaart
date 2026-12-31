@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="nl"><head><meta charset="utf-8"><title>Blog: bronnen en links</title>
-<meta name="claude:search" content="List of the sources behind a world map of cycle routes: blogs and magazines, long bike journeys that people shared, route websites per country, ferries, open data and the software used. A person picks a category or searches by country, route or site and opens the link. Plain white list page with a search box; a bibliography or link collection.">
+<html lang="nl"><head><meta charset="utf-8"><title>Blog: verhalen, bronnen en links</title>
+<meta name="claude:search" content="Cycling stories, clubs and websites per country, and the sources behind a world map of cycle routes: travel stories, blogs and magazines, long bike journeys that people shared, route websites per country, ferries, open data and the software used. A person picks a category or searches by country, route or site and opens the link. Plain white list page with a search box; a bibliography or link collection.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
@@ -17,6 +17,7 @@ p{margin:0 0 6px;max-width:68ch}.soft,small{color:var(--soft)}small{font-size:14
 a{color:var(--path);text-underline-offset:3px}
 input{width:100%;height:48px;margin:14px 0 10px;padding:0 14px;border:1px solid var(--soft);background:var(--panel);color:inherit;font:inherit}
 #cats{display:flex;flex-wrap:wrap;gap:8px}#cats a{padding:9px 14px;min-height:44px;border:1px solid var(--line);color:var(--ink);text-decoration:none}#cats a[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}#cats span{opacity:.75;font-weight:400}
+#pick{display:flex;gap:8px;margin:14px 0 0}#pick select{flex:1;max-width:300px;height:48px;padding:0 10px;border:1px solid var(--soft);background:var(--panel);color:inherit;font:inherit}li p{margin:4px 0 0}
 ul{list-style:none;margin:10px 0 0;padding:0}li{padding:12px 0;border-top:1px solid var(--line)}
 .links{display:flex;flex-wrap:wrap;gap:0 18px;font-size:15px}.links a{padding:6px 0}
 details{border-top:1px solid var(--line)}summary{padding:12px 0;min-height:48px;cursor:pointer;font-weight:600}summary span{color:var(--soft);font-weight:400}details ul{margin:0 0 10px;padding-left:18px}
@@ -26,12 +27,13 @@ footer{padding-top:0;font-size:14px;color:var(--soft)}
 </style></head><body>
 <nav aria-label="Kaarten"><a href="index.html">Hoe ver raak ik?</a><a href="teken.html">Teken je rit</a><a href="blog.html" aria-current="page">Blog</a></nav>
 <main>
-<h1>Bronnen en links</h1>
-<p>Alles op de fietskaart komt van iemand anders: makers van routes, reizigers met een blog, vrijwilligers van OpenStreetMap. Hier vind je hen terug.</p>
+<h1>Verhalen, bronnen en links</h1>
+<p>Lees hoe het fietsen is in een ander land. Je vindt hier ook iedereen van wie de fietskaart iets gebruikt: makers van routes, reizigers met een blog en vrijwilligers van OpenStreetMap.</p>
 <input id="q" type="search" placeholder="Zoek een land, route of site" aria-label="Zoek een land, route of site" autocomplete="off">
 <div id="cats" role="navigation" aria-label="Categorieën"></div>
+<div id="pick" hidden><select id="land" aria-label="Kies een land"></select><select id="soort" aria-label="Kies een soort"></select></div>
 <p id="note" class="soft" aria-live="polite">Bronnen laden…</p>
 <div id="out"></div>
 </main>
-<footer>We vonden de meeste links via een zoekmachine en hebben ze nog niet allemaal zelf nagelezen. Pagina's die op 31 december 2026 niet meer bestonden, staan er niet bij. Klopt er iets niet, mis je een bron of wil je dat we je werk weghalen? Laat het weten via Feedback bovenaan of <a href="https://github.com/bresc007/fietskaart/issues" target="_blank" rel="noopener">op GitHub</a>. Open project van Dinsdag XYZ, Brecht Soenen.</footer>
+<footer>De verhalen per land hebben we eind december 2026 geopend en kort beschreven. Een verhaal toont hoe het toen was, dus kijk zelf na of een weg of grens nu open en veilig is. De andere links vonden we meestal via een zoekmachine. Pagina's die op 31 december 2026 niet meer bestonden, staan er niet bij. Klopt er iets niet, mis je een bron of wil je dat we je werk weghalen? Laat het weten via Feedback bovenaan of <a href="https://github.com/bresc007/fietskaart/issues" target="_blank" rel="noopener">op GitHub</a>. Open project van Dinsdag XYZ, Brecht Soenen.</footer>
 <script src="delen.js"></script><script src="blog.js"></script></body></html>
