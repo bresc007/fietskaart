@@ -194,7 +194,7 @@ function simplify(p, TOL) { // Douglas-Peucker in metres
 const enc = v => { let s = ''; v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } return s + String.fromCharCode(v + 63); };
 const rows = []; let km = 0, verts = 0; const byLevel = {};
 for (const e of edges) {
-  e.p = simplify(e.pts, e.j === 2 ? 45 : e.j ? 20 : e.f >= TRACK ? 150 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6].includes(e.f) && Math.abs(lon[e.p[0]] - lon[e.p[1]]) > 180; for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
+  e.p = simplify(e.pts, e.j === 2 ? 45 : e.j ? 20 : e.f >= TRACK ? 150 : TOL); e.pts = null; verts += e.p.length; let s = '', py = 0, px = 0; const wrap = [3, 4, 6, BOAT].includes(e.f) && e.p.some((i, k) => k && Math.abs(lon[i] - lon[e.p[k - 1]]) > 180); for (const i of e.p) { const y = Math.round(lat[i] * 1e4), x = Math.round((lon[i] + (wrap && lon[i] < 0 ? 360 : 0)) * 1e4); /* a link or boat over the date line runs on past 180 */ s += enc(y - py) + enc(x - px); py = y; px = x; }
   let lv = 0; for (const r of sets[e.s]) lv |= routes[r][2]; if (e.f < 2 && e.j < 2) { km += e.len / 1000; const b = lv & 1 ? 1 : lv & 2 ? 2 : 4; byLevel[b] = (byLevel[b] || 0) + e.len / 1000; }
   rows.push([e.u, e.v, Math.max(1, Math.round(e.len)), lv, e.f === 5 || e.f === 11 ? 2 : e.f === 6 || e.f === SKETCH || e.f === PORT ? 3 : e.f === BOAT ? 7 : e.f === TRACK ? 5 : e.f, sets[e.s], s]);
 }
