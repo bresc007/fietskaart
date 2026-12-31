@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>Blog: bronnen en links</title>
+<meta name="claude:search" content="List of the sources behind a world map of cycle routes: blogs and magazines, long bike journeys that people shared, route websites per country, ferries, open data and the software used. A person picks a category or searches by country, route or site and opens the link. Plain white list page with a search box; a bibliography or link collection.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14171c);--ink:light-dark(#15181d,#f1f3f5);--soft:light-dark(#555c66,#a9b1bc);--line:light-dark(#c9cdd2,#3b424d);--near:light-dark(#c4162a,#ff5a5f);--path:light-dark(#003399,#7fb0ff);--panel:light-dark(#fff,#1c2027)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;z-index:1;top:0;height:48px;display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+nav a{padding:12px 10px 9px;color:var(--soft);text-decoration:none;border-bottom:3px solid transparent;white-space:nowrap}
+nav a[aria-current]{color:var(--ink);font-weight:800;border-color:var(--near)}
+main,footer{max-width:960px;margin:0 auto;padding:28px 16px}
+h1{font-size:36px;line-height:1.1;font-weight:800;margin:0 0 8px}h2{font-size:24px;line-height:1.2;font-weight:800;margin:28px 0 4px}h3{font-size:17px;line-height:1.35;font-weight:600;margin:0}
+p{margin:0 0 6px;max-width:68ch}.soft,small{color:var(--soft)}small{font-size:14px}
+a{color:var(--path);text-underline-offset:3px}
+input{width:100%;height:48px;margin:14px 0 10px;padding:0 14px;border:1px solid var(--soft);background:var(--panel);color:inherit;font:inherit}
+#cats{display:flex;flex-wrap:wrap;gap:8px}#cats a{padding:9px 14px;min-height:44px;border:1px solid var(--line);color:var(--ink);text-decoration:none}#cats a[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}#cats span{opacity:.75;font-weight:400}
+ul{list-style:none;margin:10px 0 0;padding:0}li{padding:12px 0;border-top:1px solid var(--line)}
+.links{display:flex;flex-wrap:wrap;gap:0 18px;font-size:15px}.links a{padding:6px 0}
+details{border-top:1px solid var(--line)}summary{padding:12px 0;min-height:48px;cursor:pointer;font-weight:600}summary span{color:var(--soft);font-weight:400}details ul{margin:0 0 10px;padding-left:18px}
+footer{padding-top:0;font-size:14px;color:var(--soft)}
+:focus-visible{outline:3px solid var(--path);outline-offset:2px}[hidden]{display:none!important}
+@media(max-width:720px){nav{padding:0 6px}nav a{font-size:15px}main{padding-top:20px}h1{font-size:30px}}
+</style></head><body>
+<nav aria-label="Kaarten"><a href="index.html">Hoe ver raak ik?</a><a href="teken.html">Teken je rit</a><a href="blog.html" aria-current="page">Blog</a></nav>
+<main>
+<h1>Bronnen en links</h1>
+<p>Alles op de fietskaart komt van iemand anders: makers van routes, reizigers met een blog, vrijwilligers van OpenStreetMap. Hier vind je hen terug.</p>
+<input id="q" type="search" placeholder="Zoek een land, route of site" aria-label="Zoek een land, route of site" autocomplete="off">
+<div id="cats" role="navigation" aria-label="Categorieën"></div>
+<p id="note" class="soft" aria-live="polite">Bronnen laden…</p>
+<div id="out"></div>
+</main>
+<footer>We vonden de meeste links via een zoekmachine en hebben ze nog niet allemaal zelf nagelezen. Klopt er iets niet, mis je een bron of wil je dat we je werk weghalen? Laat het weten via Feedback bovenaan of <a href="https://github.com/bresc007/fietskaart/issues" target="_blank" rel="noopener">op GitHub</a>. Open project van Dinsdag XYZ, Brecht Soenen.</footer>
+<script src="delen.js"></script><script src="blog.js"></script></body></html>
