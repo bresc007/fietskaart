@@ -24,6 +24,7 @@ for e in json.load(open('mooi/routes.json')):
     for r in e['routes']:
         have = [str(i) for i in r['osm'] if str(i) in lines]; long = sum(lines[i]['km'] for i in have)
         q = {k: r[k] for k in ('naam', 'naam_lokaal', 'km', 'soort', 'ondergrond', 'van_naar', 'waarom', 'let_op', 'website', 'gpx', 'reisadvies') if r.get(k) and r[k] != 'ok'}
+        if r.get('gezien') != 'pagina gelezen': q['ongelezen'] = 1  # the text rests on a search result; the page says so
         q['land'] = e['land']; q['web'] = q.pop('website', None) or next(iter(r.get('bronnen') or []), None)
         if e['regio']: q['regio'] = REGIO[e['regio']]
         if have:
