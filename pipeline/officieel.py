@@ -9,6 +9,7 @@ their ends to the nearest OpenStreetMap node, and writes them in the format of f
 like any other route:
   planet-officieel.json.gz            long routes, always loaded   ("net": "hoofd")
   planet-regional-officieel.json.gz   the other routes, per square ("net": "streek")
+  planet-gepland.json.gz              routes that are planned or not signposted yet ("net": "gepland", tagged state=proposed)
 officieel.json next to them says per source how many km were found and how many are new, for the list of sources.
 A source that cannot be fetched falls back to the copy in --cache; without a copy it is skipped with a warning.
 """
@@ -73,7 +74,7 @@ def osm(folder):
             la, lo, _, _ = dense(m[:, 1:]); a.append(la); b.append(lo)
             if len(a) >= 100000: flush()
         flush(); return (np.unique(np.concatenate(cs)), np.concatenate(ids), np.concatenate(lat), np.concatenate(lon)) if ids else None
-    files = [f for f in glob.glob(os.path.join(folder, '*.json.gz')) if 'officieel' not in f and 'junctions' not in f] + glob.glob(os.path.join(folder, '*junctions*.json.gz'))
+    files = [f for f in glob.glob(os.path.join(folder, '*.json.gz')) if not re.search('officieel|gepland', f) and 'junctions' not in f] + glob.glob(os.path.join(folder, '*junctions*.json.gz'))
     from multiprocessing import get_context
     global _one; _one = one
     with get_context('fork').Pool(min(3, len(files))) as p: r = [x for x in p.map(_call, files) if x]
@@ -86,7 +87,7 @@ def _call(f): return _one(f)
 
 def osm_copy(folder, cache):
     """osm(), but read from a copy as long as the raw files stay the same."""
-    stamp = json.dumps(sorted((os.path.basename(f), os.path.getsize(f), int(os.path.getmtime(f))) for f in glob.glob(os.path.join(folder, '*.json.gz')) if 'officieel' not in f)); f = os.path.join(cache, 'osm.npz')
+    stamp = json.dumps(sorted((os.path.basename(f), os.path.getsize(f), int(os.path.getmtime(f))) for f in glob.glob(os.path.join(folder, '*.json.gz')) if not re.search('officieel|gepland', f))); f = os.path.join(cache, 'osm.npz')
     if os.path.exists(f):
         with np.load(f) as z:
             if str(z['stamp']) == stamp: return [z[k] for k in ('cells', 'ids', 'lat', 'lon')]
@@ -191,10 +192,11 @@ def main():
     a = ap.parse_args(); t0 = time.time(); log = lambda *x: print(f'{time.time() - t0:.0f}s', *x, flush=True)
     from scipy.spatial import cKDTree
     B = json.load(open(os.path.join(HERE, '../officieel/bronnen.json'))); B = [b for b in B if not b.get('uit') and (not a.alleen or b['id'] in a.alleen.split(','))]
+    B.sort(key=lambda b: b['net'] == 'gepland')             # a planned route gives way to a real one
     base, ids, lat, lon = osm_copy(a.inp, a.cache); known = Known(base); log(len(base), 'cells,', len(ids), 'nodes')
     ball = lambda la, lo: np.c_[np.cos(np.radians(la)) * np.cos(np.radians(lo)), np.cos(np.radians(la)) * np.sin(np.radians(lo)), np.sin(np.radians(la))] * 6371008.8
     tree = cKDTree(ball(lat, lon), leafsize=32, balanced_tree=False, compact_nodes=False); log('nodes indexed')
-    files = {'hoofd': [], 'streek': []}; report = []; own = {}; count = ID
+    files = {'hoofd': [], 'streek': [], 'gepland': []}; report = []; own = {}; count = ID;
 
     def fetch(b):   # only the web part runs side by side
         try: return list(lines_of(b, a.cache, a.vers))
@@ -205,6 +207,7 @@ def main():
         data = got.pop(b['id']) if b['id'] in got else fetch(b)
         if isinstance(data, Exception): log('WARNING', b['id'], 'skipped:', str(data)[:150]); report.append({'id': b['id'], 'fout': str(data)[:150]}); continue
         routes = {}; total = 0; new = 0; n = 0
+        if b['net'] == 'gepland' and count < 2 * ID: count = 2 * ID; own = {}   # numbers of their own, so that no other file shares a way or a node of ours
         for at, L in data:
             if not pick(b, at): continue
             n += 1; name = name_of(b, at) or b['naam']; r = routes.setdefault(name, {'web': str(at.get(b.get('webveld')) or ''), 'plan': at.get('plan'), 'lines': []}); r['lines'] += [l for l in L if len(l) > 1]
@@ -233,13 +236,14 @@ def main():
                     ways.append(({'type': 'way', 'id': count, 'nodes': [nodes[i] for i in keep], 'tags': {}, 'geometry': [{'lat': round(float(geo[i][0]), 6), 'lon': round(float(geo[i][1]), 6)} for i in keep]}))
                     new += m.sum() / 1000; known.add(la, lo)
             if not ways: continue
-            tags = {'type': 'route', 'route': 'bicycle', 'name': name, 'network': 'icn' if b['id'] == 'eurovelo' else 'ncn' if b['net'] == 'hoofd' else 'rcn', 'cycle_network': 'officieel:' + b['id'], 'source': b['uitgever']}
+            tags = {'type': 'route', 'route': 'bicycle', 'name': name, 'network': 'icn' if b['soort'] == 'eurovelo' else 'ncn' if b['net'] == 'hoofd' else 'rcn', 'cycle_network': 'officieel:' + b['id'], 'source': b['uitgever']}
             if b['id'] == 'eurovelo' and not r['plan']: tags['ref'] = 'EV' + name.split()[-1]; tags.pop('cycle_network')
+            if b['net'] == 'gepland': tags['state'] = 'proposed'
             tags['website'] = r['web'] if re.match(r'https://[\w.-]+\.[a-z]{2,}(/[^\s"\'<>]*)?$', r['web']) else b['bron']
             count += 1; files[b['net']] += [{'type': 'relation', 'id': count, 'tags': tags, 'members': [{'type': 'way', 'ref': w['id']} for w in ways]}] + ways
         report.append({k: b.get(k) for k in ('id', 'land', 'regio', 'naam', 'uitgever', 'licentie', 'licentie_url', 'vermelding', 'bron')} | {'km': round(total), 'nieuw': round(new), 'routes': len(routes)}); log(b['id'], n, 'objects,', round(total), 'km, new', round(new), 'km')
     stamp = json.loads(gzip.open(sorted(glob.glob(os.path.join(a.inp, 'planet*.json.gz')))[0]).readline() + b']}')['osm3s'] ; os.makedirs(a.out, exist_ok=True)
-    for net, name in (('hoofd', 'planet-officieel'), ('streek', 'planet-regional-officieel')):
+    for net, name in (('hoofd', 'planet-officieel'), ('streek', 'planet-regional-officieel'), ('gepland', 'planet-gepland')):
         E = sorted(files[net], key=lambda e: e['type'] != 'relation')
         with gzip.open(f'{a.out}/{name}.json.gz', 'wt', 5) as f: f.write(json.dumps({'osm3s': stamp, 'elements': []})[:-2] + '\n' + ',\n'.join(json.dumps(e, ensure_ascii=False, separators=(',', ':')) for e in E) + '\n]}\n')
         log(name, len(E), 'elements')
