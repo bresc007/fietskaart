@@ -209,7 +209,7 @@
   "land": "NZ",
   "naam": "New Zealand Cycle Trails",
   "uitgever": "NZTA, Kennett Brothers, Jordan Miller",
-  "licentie": "Mag op openbare kaarten, zonder de geplande en afgeraden routes (voorwaarde bij de dataset)",
+  "licentie": "geen formele licentie",
   "licentie_url": "https://services2.arcgis.com/b5ADKIcWivL5vNaV/ArcGIS/rest/services/Nelson/FeatureServer/17",
   "bron": "https://www.nzcycletrail.com/",
   "soort": "arcgis",
@@ -219,8 +219,7 @@
   "webveld": "websitelink",
   "net": "hoofd",
   "opgehaald": "2026-12-31",
-  "vermelding": "Source: NZTA, Kennett Brothers, Jordan Miller, {dag}. Ingekort tot de stukken die ontbraken.",
-  "uit": "De beschrijving laat tonen op openbare kaarten toe onder voorwaarden, maar er is geen formele licentie."
+  "vermelding": "Source: NZTA, Kennett Brothers, Jordan Miller, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
  {
   "id": "us-oh",
@@ -245,17 +244,16 @@
   "regio": "North Carolina",
   "naam": "NC Bicycle Routes",
   "uitgever": "North Carolina Department of Transportation",
-  "licentie": "Openbare gegevens van de overheid, geen beperking op hergebruik vermeld",
+  "licentie": "niet vermeld",
   "bron": "https://www.ncdot.gov/divisions/integrated-mobility/",
   "soort": "arcgis",
   "url": "https://services.arcgis.com/NuWFvHYDMVmmxMeM/arcgis/rest/services/NCDOT_Statewide_Bicycle_Routes/FeatureServer/0",
   "waar": "1=1",
   "naamveld": "Route",
-  "net": "hoofd",
+  "net": "streek",
   "opgehaald": "2026-12-31",
-  "licentie_url": "",
-  "vermelding": "Source: North Carolina Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken.",
-  "uit": "Openbaar te downloaden, maar er staat nergens een licentie bij."
+  "licentie_url": "https://www.arcgis.com/home/item.html?id=c7da7199f80f4564b4231fbdf0104ad7",
+  "vermelding": "Source: North Carolina Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
  {
   "id": "us-tn",
@@ -263,17 +261,16 @@
   "regio": "Tennessee",
   "naam": "State Bike Routes Tennessee",
   "uitgever": "Tennessee Department of Transportation",
-  "licentie": "Openbare gegevens van de overheid, geen beperking op hergebruik vermeld",
+  "licentie": "niet vermeld",
   "bron": "https://www.tn.gov/tdot.html",
   "soort": "arcgis",
   "url": "https://services2.arcgis.com/nf3p7v7Zy4fTOh6M/arcgis/rest/services/State_Bike_Routes/FeatureServer/0",
   "waar": "1=1",
   "naamveld": "BIKE_ROUTE",
-  "net": "hoofd",
+  "net": "streek",
   "opgehaald": "2026-12-31",
-  "licentie_url": "",
-  "vermelding": "Source: Tennessee Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken.",
-  "uit": "Openbaar te downloaden, maar er staat nergens een licentie bij."
+  "licentie_url": "https://www.arcgis.com/home/item.html?id=3625a61177f54fa3a7c8d5bb1a2e20ea",
+  "vermelding": "Source: Tennessee Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
  {
   "id": "us-wa",
@@ -281,7 +278,7 @@
   "regio": "Washington",
   "naam": "US Bike Routes Washington",
   "uitgever": "Washington State Department of Transportation",
-  "licentie": "Openbare gegevens van de overheid, geen beperking op hergebruik vermeld",
+  "licentie": "niet vermeld",
   "bron": "https://wsdot.wa.gov/",
   "soort": "arcgis",
   "url": "https://data.wsdot.wa.gov/arcgis/rest/services/Shared/ActiveTransportationData/FeatureServer/8",
@@ -289,9 +286,8 @@
   "naamveld": "BikeRouteName",
   "net": "hoofd",
   "opgehaald": "2026-12-31",
-  "licentie_url": "",
-  "vermelding": "Source: Washington State Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken.",
-  "uit": "Openbaar te downloaden, maar er staat nergens een licentie bij."
+  "licentie_url": "https://data.wsdot.wa.gov/arcgis/rest/services/Shared/ActiveTransportationData/FeatureServer/8",
+  "vermelding": "Source: Washington State Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
  {
   "id": "us-va",
@@ -299,7 +295,7 @@
   "regio": "Virginia",
   "naam": "Virginia Bicycle Routes",
   "uitgever": "Virginia Department of Transportation",
-  "licentie": "Openbare gegevens van de overheid, geen beperking op hergebruik vermeld",
+  "licentie": "niet vermeld",
   "bron": "https://www.vdot.virginia.gov/travel-traffic/bike-ped/",
   "soort": "arcgis",
   "url": "https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/Virginia_Bicycle_Routes/FeatureServer/1",
@@ -307,9 +303,8 @@
   "naamveld": "BIKE_ROUTE",
   "net": "hoofd",
   "opgehaald": "2026-12-31",
-  "licentie_url": "",
-  "vermelding": "Source: Virginia Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken.",
-  "uit": "De dienst zegt dat de bestanden dienen voor het officiële werk van de staat Virginia."
+  "licentie_url": "https://www.arcgis.com/home/item.html?id=249ff9f23b624885a9c0444c5d1a7ce3",
+  "vermelding": "Source: Virginia Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
  {
   "id": "us-mn",
