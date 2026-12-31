@@ -9,6 +9,9 @@ gpx = lambda pts: '<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'
 assert z.check(J) is None and z.check({**J, 'licentie': 'toestemming'}) is None
 assert z.check({**J, 'licentie': 'geen'}, True) is None and z.check(J, True) and z.check({**J, 'licentie': 'CC-BY-NC-4.0'}, True)
 assert z.read_geojson(b'{"features":[{"geometry":{"type":"LineString","coordinates":[[4,50],[5,51]]}},{"geometry":null}]}') == [[(50, 4, None), (51, 5, None)]]
+web = b'<script type="application/json" data-for="m">{"x":{"calls":[{"method":"addPolylines","args":[[[[{"lng":[4,5],"lat":[50,51]}]]],null,"Bus"]},{"method":"addPolylines","args":[[[[{"lng":[6,7],"lat":[52,53]}]]],null,"Biking"]}]}}</script>'
+assert z.read_html(web, 'Biking') == [[(52, 6, None), (53, 7, None)]]
+assert z.read_html(b'<script>const D={"tracks":[{"country":"KZ","coords":[[70,50],[71,51]]},{"country":"UZ","coords":[[60,40],[61,41]]}],"a":1}</script>', 'KZ') == [[(50, 70, None), (51, 71, None)]]
 for bad in ({'licentie': 'CC-BY-NC-ND-4.0'}, {'licentie': 'geen'}, {'bewijs': ''}, {'website': 'javascript:alert(1)'}):
     assert z.check({**J, **bad}), bad
 for evil in (b'<!DOCTYPE a><gpx/>', b'<!ENTITY a "b"><gpx/>'):

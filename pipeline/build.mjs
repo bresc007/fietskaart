@@ -179,7 +179,8 @@ const num = i => id[i] < 0 ? (id[i] = nc++) : id[i];
 function walk(u, s) { const pts = [u], first = s; let len = 0, c = u; for (;;) { done[s] = 1; const v = sa[s] === c ? sb[s] : sa[s]; len += hav(lat[c], lon[c], lat[v], lon[v]); pts.push(v); c = v; if (isNode(c) || c === u) break; const n = l[h[c]] === s ? l[h[c] + 1] : l[h[c]]; if (done[n]) break; s = n; } edges.push({ u: num(u), v: num(c), len, s: ss[first], f: sf[first], pts }); }
 for (let i = 0; i < NN; i++) if (isNode(i)) for (let k = h[i]; k < h[i + 1]; k++) if (!done[l[k]]) walk(i, l[k]);
 for (let s = 0; s < sa.length; s++) if (!done[s]) walk(sa[s], s); // closed loops
-for (const e of edges) e.j = e.f === 5 || e.f === 6 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; for (const e of edges) { const r = sets[e.s]; if (!e.j && (e.f === 11 || r.length && basis && r[0] >= basis)) e.j = r.includes(JUNCTION) ? 1 : 2; } edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length, upto = edges.filter(e => e.j < 2).length;
+for (const e of edges) e.j = e.f === 5 || e.f === 6 || sets[e.s].length === 1 && sets[e.s][0] === JUNCTION; for (const e of edges) { const r = sets[e.s]; if (!e.j && (e.f === 11 || r.length && basis && r[0] >= basis && r[0] < JUNCTION)) e.j = r.includes(JUNCTION) ? 1 : 2; } edges.sort((p, q) => p.j - q.j); const own = edges.filter(e => !e.j).length, upto = edges.filter(e => e.j < 2).length;
+for (const e of edges) if (e.j === 2 && e.f !== 11 && e.f > 1) throw new Error('a boat or a shared journey ended up among the regional routes, which only load around the start');
 log(edges.length, 'edges, of which', own, 'without junctions,', nc, 'nodes');
 
 // 6. simplify and write

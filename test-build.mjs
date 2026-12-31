@@ -1,0 +1,17 @@
+// Builds a tiny map and checks that boats and shared journeys sit in the main network, not in a square that only loads around the start.
+import assert from 'node:assert'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib'; import { execFileSync } from 'node:child_process';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kaart-')), out = path.join(dir, 'out'); fs.mkdirSync(path.join(dir, 'in'));
+try {
+  let n = 0; const file = (name, network, id, la, lo) => { // one route of 20 points, about 40 km
+    const nodes = Array.from({ length: 20 }, (_, i) => ({ type: 'node', id: ++n, lat: la + i * .015, lon: lo + i * .015 }));
+    fs.writeFileSync(path.join(dir, 'in', name), zlib.gzipSync(JSON.stringify({ elements: [{ type: 'relation', id, tags: { type: 'route', route: 'bicycle', network, name: 'R' + id }, members: [{ type: 'way', ref: id }] }, { type: 'way', id, nodes: nodes.map(p => p.id), geometry: nodes.map(p => ({ lat: p.lat, lon: p.lon })) }, ...nodes] }, null, 0).replace(/\},\{"type"/g, '},\n{"type"').replace('[{"type"', '[\n{"type"').replace(/\]\}$/, '\n]}')));
+  };
+  file('planet.json.gz', 'ncn', 1, 51, 3.7); file('planet-regional.json.gz', 'rcn', 2, 48, 16);
+  fs.writeFileSync(path.join(dir, 'reizen.json'), JSON.stringify({ reizen: [{ id: 'proef', titel: 'Proefreis', maker: 'Iemand', website: 'https://example.org', bron: 'https://example.org', licentie: 'geen', jaar: 2020, km: 300, delen: [['fiets', 300000, line([[45, 70], [45.5, 71], [46, 73]])]] }] }));
+  function line(p) { let s = '', y = 0, x = 0; const enc = v => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } s += String.fromCharCode(v + 63); }; for (const [a, b] of p) { const q = Math.round(a * 1e4), r = Math.round(b * 1e4); enc(q - y); enc(r - x); y = q; x = r; } return s; }
+  execFileSync('node', ['pipeline/build.mjs', '--mode', 'bike', '--in', path.join(dir, 'in'), '--out', out, '--reizen', path.join(dir, 'reizen.json')], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const kinds = rows => rows.reduce((o, r) => ({ ...o, [r[4]]: (o[r[4]] || 0) + 1 }), {}), read = f => JSON.parse(fs.readFileSync(path.join(out, f))), main = kinds(read('net.json'));
+  assert(main[7] > 30, 'the boats are missing from net.json'); assert(main[5] > 0, 'the shared journey is missing from net.json');
+  let regional = 0; for (const f of fs.readdirSync(path.join(out, 'streek'))) { const d = read('streek/' + f); for (const q of d.net ? [d] : Object.values(d)) { const k = kinds(q.net); regional += k[0] || 0; assert(!k[3] && !k[4] && !k[5] && !k[7], f + ' holds a boat, a jump or a journey'); } }
+  assert(regional > 0, 'the regional route is missing from streek/'); console.log('build ok');
+} finally { fs.rmSync(dir, { recursive: true }); }
