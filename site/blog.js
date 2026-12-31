@@ -39,7 +39,7 @@ function fill(d) {
   by.officieel.rows = (d.officieel || []).map(o => ({ ...row(o.naam, `${o.uitgever}. ${o.vermelding}`, [[site(o.url), o.url], ['Licentie: ' + o.licentie, o.licentieUrl]], land(o.land)), land: land(o.land) })).sort(byLand);
   by.data.rows = d.data.map(o => ({ ...row(o.naam, 'Licentie: ' + (o.licentie || 'niet gevonden'), [[site(o.url), o.url]], land(o.land)), land: land(o.land) })).sort(byLand);
 }
-const journeys = d => { by.reizen.rows = d.reizen.map(r => row(r.titel, `${r.maker}, ${r.jaar}, ${nf.format(r.km)} km. ` + (r.licentie === 'geen' ? 'Zelf online gezet zonder licentie. We hebben nog geen toestemming gevraagd.' : `Licentie: ${r.licentie}.`), [['Site van de maker', r.website], r.bron !== r.website && ['Waar de track staat', r.bron], r.licentie !== 'geen' && ['Licentie', r.licentieUrl]])); };
+const journeys = d => { by.reizen.rows = d.reizen.map(r => row(r.titel, `${r.maker}, ${r.jaar}, ${nf.format(r.km)} km. ` + (r.voorbehoud ? 'De maker biedt de track zelf aan, maar behoudt alle rechten. We hebben nog geen toestemming gekregen.' : r.licentie === 'geen' ? 'Zelf online gezet zonder licentie. We hebben nog geen toestemming gevraagd.' : `Licentie: ${r.licentie}.`), [['Site van de maker', r.website], r.bron !== r.website && ['Waar de track staat', r.bron], r.licentie !== 'geen' && ['Licentie', r.licentieUrl]])); };
 
 const item = r => el('li', {}, el('h3', { textContent: r.title }), r.sub && el('small', { textContent: r.sub }), el('div', { className: 'links' }, ...r.links.map(([t, u]) => link(t, u))));
 function list(c, rows, open) {
