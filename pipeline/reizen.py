@@ -24,7 +24,7 @@ LICENCES = {
     'MIT': None,  # the link goes to the maker's own licence file, which holds the notice that has to stay
     'ODbL-1.0': 'https://opendatacommons.org/licenses/odbl/1-0/',
 }
-PERMISSION = 'toestemming'  # the maker said yes; "bewijs" then says when and how
+PERMISSION = 'toestemming'  # the maker said yes; "bewijs" then says when and how. Yes to the map only, not to a public repository: in the --extra list
 NONE = 'geen'  # shared publicly without a licence: only through --extra, and the map says permission wasn't asked
 VEHICLES = {'schets','fiets', 'auto', 'bus', 'trein', 'boot', 'vliegtuig', 'te voet'}  # schets: a rough line by the maker, so how they travelled isn't certain
 NEEDED = ('id', 'titel', 'maker', 'website', 'bron', 'licentie', 'bewijs', 'gecontroleerd', 'jaar', 'sporen')
@@ -44,8 +44,8 @@ def check(j, extra=False):
     missing = [k for k in NEEDED if not j.get(k)]
     if missing:
         return 'ontbreekt: ' + ', '.join(missing)
-    if extra != (j['licentie'] == NONE):
-        return 'een reis zonder licentie hoort in een lijst voor --extra, en alle andere in bronnen.json'
+    if extra and j['licentie'] not in (NONE, PERMISSION) or not extra and j['licentie'] == NONE:
+        return 'een reis zonder licentie hoort in een lijst voor --extra, een reis met een open licentie in bronnen.json'
     if not extra and j['licentie'] != PERMISSION and j['licentie'] not in LICENCES:
         return f"licentie {j['licentie']} laat hergebruik op deze kaart niet toe: vraag de maker om toestemming"
     for k in ('website', 'bron'):
@@ -297,7 +297,8 @@ def build(j, raw, pool):
     if not parts:
         sys.exit(f"{j['id']}: geen bruikbare punten")
     first, last = parts[0][1][0], parts[-1][1][-1]
-    kept = join(hide(parts, [first, last, *j.get('verberg', [])]))
+    ends = [] if j.get('heel') and j['licentie'] == PERMISSION else [first, last]  # heel: the ends are a border or a hotel, nobody's home
+    kept = join(hide(parts, [*ends, *j.get('verberg', [])]))
     legs, dist = [], {}
     for vehicle, pts in kept:
         m = sum(km(a, b) for a, b in zip(pts, pts[1:])) * 1000
@@ -309,6 +310,8 @@ def build(j, raw, pool):
     out |= {'licentieUrl': LICENCES.get(j['licentie']) or (j['bewijs'] if j['licentie'] == 'MIT' else None), 'km': round(dist.get('fiets', 0) / 1000), 'delen': legs}
     if j.get('voorbehoud'):  # the site says all rights reserved: the map says so too
         out['voorbehoud'] = True
+    if not ends:
+        out['heel'] = True
     return out, {k: round(v / 1000) for k, v in dist.items()}
 
 
