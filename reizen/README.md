@@ -37,7 +37,9 @@ Voor de proefversie kunnen ook reizen mee die de maker zelf publiek deelde, maar
 
     python3 pipeline/reizen.py --extra pad/naar/lijst.json
 
-De kaart zegt er dan bij dat er nog geen toestemming gevraagd is. Verbiedt de maker hergebruik, neem de reis dan niet op.
+Gaf de maker toestemming voor de kaart, maar niet voor deze openbare repository? Zet de reis dan ook in die lijst, met `licentie` op `toestemming`. Met `heel: true` blijven begin en einde staan: alleen doen als daar niemand woont.
+
+Bij een reis zonder licentie zegt de kaart dat er nog geen toestemming gevraagd is. Verbiedt de maker hergebruik, neem de reis dan niet op.
 
 ## Een reis verwijderen
 

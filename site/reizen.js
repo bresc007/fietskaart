@@ -27,10 +27,11 @@
     open = r; const trip = document.getElementById('trip'); if (trip && !trip.hidden) document.getElementById('shut').click(); // one card at a time
     card ||= document.body.appendChild(el('section', '', { id: 'reis' })); card.hidden = false;
     const shut = el('button', '×', { type: 'button', onclick: () => { close(); Kaart.redraw(); } }); shut.setAttribute('aria-label', 'Sluiten');
-    const links = el('p'); for (const a of [link('Website van de maker', r.website), link('Bron van de GPX', r.bron), r.licentie !== 'geen' && link('Licentie: ' + r.licentie, r.licentieUrl)]) if (a) links.append(a);
+    const links = el('p'); for (const a of [link('Website van de maker', r.website), link('Bron van de GPX', r.bron), r.licentieUrl && link('Licentie: ' + r.licentie, r.licentieUrl)]) if (a) links.append(a);
     card.replaceChildren(shut, el('h2', r.titel), el('p', `Reis van ${r.maker} in ${r.jaar}, met ${nf.format(r.km)} km fietsspoor op deze kaart`), links);
     if (r.licentie === 'geen') card.append(el('p', r.voorbehoud ? 'De maker biedt deze track zelf aan, maar behoudt alle rechten. We hebben nog geen toestemming gekregen.' : 'De maker zette deze track zelf online, zonder licentie. We hebben nog geen toestemming gevraagd.'));
-    card.append(el('p', 'Dit is geen bewegwijzerde route. Kijk zelf na of wegen en grenzen nu open en veilig zijn. De lijn is vereenvoudigd, zonder begin en einde.' + (r.delen.some(d => d[0] !== 'fiets') ? ' Stippellijn: ander vervoer of een ruwe schets van de maker.' : '')), el('p'));
+    if (r.licentie === 'toestemming') card.append(el('p', 'Deze track staat hier met toestemming van de maker.'));
+    card.append(el('p', 'Dit is geen bewegwijzerde route. Kijk zelf na of wegen en grenzen nu open en veilig zijn. De lijn is vereenvoudigd' + (r.heel ? '.' : ', zonder begin en einde.') + (r.delen.some(d => d[0] !== 'fiets') ? ' Stippellijn: ander vervoer of een ruwe schets van de maker.' : '')), el('p'));
     card.lastChild.append(link('Jouw reis? Vraag om ze te verwijderen', 'https://github.com/bresc007/fietskaart/issues'));
   }
   function close() { open = null; if (card) card.hidden = true; }
