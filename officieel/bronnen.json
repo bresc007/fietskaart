@@ -30,7 +30,7 @@
    "19": 135
   },
   "net": "hoofd",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "filter": {
    "plan": [
     false
@@ -55,7 +55,7 @@
    ]
   },
   "net": "gepland",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Bron: GeoDanmark (GeoFA) en de Deense gemeenten, CC BY 4.0, {dag}. Ingekort tot de stukken die ontbraken.",
   "naamsjabloon": "Knooppuntennet {cvr_navn}, nog zonder bordjes"
  },
@@ -75,7 +75,7 @@
   "laag": "Fernradwege/Fernradwege.shp",
   "naamveld": "Name",
   "net": "streek",
-  "opgehaald": "2026-12-31"
+  "opgehaald": "2027-01-01"
  },
  {
   "id": "de-by",
@@ -94,7 +94,7 @@
   "naamveld": "Name",
   "zonder": "wegenetz|radnetz|verkehrsnetz|^$",
   "net": "streek",
-  "opgehaald": "2026-12-31"
+  "opgehaald": "2027-01-01"
  },
  {
   "id": "de-nw",
@@ -117,7 +117,7 @@
    ]
   },
   "net": "streek",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Datenquelle: Land NRW, Radverkehrsnetz NRW, Datenlizenz Deutschland – Namensnennung – Version 2.0, {dag}. Ingekort tot de stukken die ontbraken."
  },
  {
@@ -134,7 +134,7 @@
   "waar": "ROUTEN_TYP in ('Radroute','Themenradweg')",
   "naamveld": "ROUTENNAME",
   "net": "streek",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Datenquelle: Land Tirol - data.tirol.gv.at, {dag}. Ingekort tot de stukken die ontbraken."
  },
  {
@@ -156,7 +156,7 @@
    ]
   },
   "net": "streek",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Datenquelle: Land Steiermark - data.steiermark.gv.at, {dag}. Ingekort tot de stukken die ontbraken."
  },
  {
@@ -173,7 +173,7 @@
   "laag": "Route",
   "naamveld": "NameR",
   "net": "streek",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Quelle: Bundesamt für Strassen ASTRA, Langsamverkehr Veloland Schweiz (opendata.swiss), {dag}. Ingekort tot de stukken die ontbraken."
  },
  {
@@ -191,7 +191,7 @@
   "naamveld": "nom",
   "webveld": "site_web",
   "net": "streek",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Source : Région Centre-Val de Loire, Itinéraires cyclotourisme, {dag}. Ingekort tot de stukken die ontbraken."
  },
  {
@@ -207,7 +207,7 @@
   "waar": "Trail_Type in ('Road Cycling Trail','Greenway')",
   "naamveld": "Trail_Name",
   "net": "streek",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Contains Irish Public Sector Information (Sport Ireland, National Trails Register), CC BY 4.0, {dag}. Ingekort tot de stukken die ontbraken."
  },
  {
@@ -224,7 +224,7 @@
   "naamveld": "cyclenamecycletrail",
   "webveld": "websitelink",
   "net": "hoofd",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Source: NZTA, Kennett Brothers, Jordan Miller, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
  {
@@ -240,7 +240,7 @@
   "waar": "1=1",
   "naamsjabloon": "{BIKE_ROU_1} {BIKE_ROUTE} (Ohio)",
   "net": "hoofd",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "licentie_url": "https://www.arcgis.com/home/item.html?id=76f8e99f87d34af9b80181c090ab6a55",
   "vermelding": "Source: Ohio Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken."
  },
@@ -257,7 +257,7 @@
   "waar": "1=1",
   "naamveld": "Route",
   "net": "streek",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "licentie_url": "https://www.arcgis.com/home/item.html?id=c7da7199f80f4564b4231fbdf0104ad7",
   "vermelding": "Source: North Carolina Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
@@ -274,7 +274,7 @@
   "waar": "1=1",
   "naamveld": "BIKE_ROUTE",
   "net": "streek",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "licentie_url": "https://www.arcgis.com/home/item.html?id=3625a61177f54fa3a7c8d5bb1a2e20ea",
   "vermelding": "Source: Tennessee Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
@@ -291,7 +291,7 @@
   "waar": "1=1",
   "naamveld": "BikeRouteName",
   "net": "hoofd",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "licentie_url": "https://data.wsdot.wa.gov/arcgis/rest/services/Shared/ActiveTransportationData/FeatureServer/8",
   "vermelding": "Source: Washington State Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
@@ -308,7 +308,7 @@
   "waar": "1=1",
   "naamveld": "BIKE_ROUTE",
   "net": "hoofd",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "licentie_url": "https://www.arcgis.com/home/item.html?id=249ff9f23b624885a9c0444c5d1a7ce3",
   "vermelding": "Source: Virginia Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken. Openbaar gedeeld door de dienst; we hebben nog geen toestemming gevraagd."
  },
@@ -325,7 +325,7 @@
   "waar": "(NATION_SYS='Yes' OR STATE_SYS='Yes') AND BKWYSTATUS='Open'",
   "naamveld": "BKWYNAME",
   "net": "hoofd",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "licentie_url": "https://www.arcgis.com/home/item.html?id=404867a86c554fa2b28c238e0346087d",
   "vermelding": "Source: Minnesota Department of Transportation, {dag}. Ingekort tot de stukken die ontbraken."
  },
@@ -343,7 +343,7 @@
   "naamveld": "FACILITY_NAME",
   "net": "hoofd",
   "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Source: Iowa Department of Transportation, Rail Trails, CC BY 4.0, {dag}. Ingekort tot de stukken die ontbraken."
  },
  {
@@ -377,7 +377,7 @@
    "19": 135
   },
   "net": "gepland",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "filter": {
    "plan": [
     true
@@ -394,7 +394,7 @@
   "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
   "soort": "bestand",
   "net": "gepland",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Fonte: Regione Puglia, proposta di Piano Regionale della Mobilità Ciclistica (dati.puglia.it), {dag}. Ingekort tot de stukken die ontbraken.",
   "bron": "https://dati.puglia.it/ckan/dataset/tratti-delle-ciclovie-della-proposta-di-piano-regionale-della-mobilita-ciclistica",
   "url": "https://dati.puglia.it/ckan/dataset/4708ae6d-ecd9-4978-b043-0949d7f2f9df/resource/4510b3d8-a06e-422e-8113-a7e3f6b0430b/download/ciclovie_prmc_dgr_406_2023-esp4326.geojson",
@@ -418,7 +418,7 @@
   "licentie_url": "https://creativecommons.org/licenses/by/4.0/",
   "soort": "bestand",
   "net": "gepland",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "Source: Department of Transport, Western Australia, Regional Long-Term Cycle Network (DOT-036), {dag}. Alleen de voorgestelde routes buiten de steden, ingekort tot de stukken die ontbraken.",
   "bron": "https://catalogue.data.wa.gov.au/dataset/regional-long-term-cycle-network-ltcn-dot-036",
   "url": "https://catalogue.data.wa.gov.au/dataset/d8f9f372-c9bb-43e2-9252-a2b629daec13/resource/2bff1edc-1171-4e4f-ab74-dc872e02d56c/download/rltcn20260319.shp.zip",
@@ -468,7 +468,7 @@
   "licentie_url": "https://opendatacommons.org/licenses/odbl/1-0/",
   "soort": "lijnen",
   "net": "ruig",
-  "opgehaald": "2026-12-31",
+  "opgehaald": "2027-01-01",
   "vermelding": "© OpenStreetMap contributors, Overture Maps Foundation (uitgave 2026-12-16), {dag}. Zelf gekozen wegen en de gewone wegen ernaartoe, vereenvoudigd. De bron van elke weg staat bij de weg zelf.",
   "bron": "https://docs.overturemaps.org/attribution/",
   "bestand": "ruig.json",
