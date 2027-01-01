@@ -117,21 +117,32 @@ if (!a['zonder-boten']) {
 // 3d. connections of our own between loose pieces (verbindingen/lijnen.json): quiet and beautiful roads, chosen by pipeline/verbind.py.
 // Both ends hang on the closest point of the network. They count as a track, so that join() needs no straight jump there.
 const verbindingen = a['zonder-verbindingen'] ? [] : JSON.parse(fs.readFileSync(a.verbindingen || new URL('../verbindingen/lijnen.json', import.meta.url)));
-let made; const inSquare = new Set(); // edge sets of the connections that belong to a regional route (regio), and so to its square
-function lay(list, junctions) {
+// On a straight road the points of a route lie far apart. A connection that ends halfway such a piece gets its own end point in that piece: split() puts it there.
+function split(from) { // from: the first edge that may be changed
+  const SIDE = 200, long = []; let seen = from; const grow = () => { for (; seen < sa.length; seen++) { const i = seen; if ((sf[i] === 0 || sf[i] === TRACK) && hav(lat[sa[i]], lon[sa[i]], lat[sb[i]], lon[sb[i]]) > 300) long.push(i); } };
+  return (q, end, far) => { grow(); let b = [Math.min(SIDE, far - 100), -1]; const k = Math.cos(q[0] * rad); for (const i of long) { const y = lat[sa[i]] - q[0], x = (lon[sa[i]] - q[1]) * k, dy = lat[sb[i]] - lat[sa[i]], dx = (lon[sb[i]] - lon[sa[i]]) * k; if (Math.abs(y) > 1 || Math.abs(x) > 1) continue;
+      const t = Math.min(1, Math.max(0, -(y * dy + x * dx) / (dy * dy + dx * dx || 1))), d = 111320 * Math.hypot(y + t * dy, x + t * dx); if (d < b[0]) b = [d, i]; }
+    const i = b[1]; if (i < 0 || Math.min(hav(...q, lat[sa[i]], lon[sa[i]]), hav(...q, lat[sb[i]], lon[sb[i]])) < b[0] + 100) return false; /* a point of the route is as close */ sa.push(end); sb.push(sb[i]); ss.push(ss[i]); sf.push(sf[i]); sb[i] = end; return true; };
+}
+let made; const inNet = new Set(); // ends that already lie in the main network
+const inSquare = new Set(); // edge sets of the connections that belong to a regional route (regio), and so to its square
+function lay(list, junctions, from = 0) {
   if (!list.length) return;
   const HOOK = 600, cell = .02, key = (y, x) => Math.floor(y / cell) * 100000 + Math.floor(x / cell), grid = new Map(), put = i => { const k = key(lat[i], lon[i]); let g = grid.get(k); if (!g) grid.set(k, g = []); if (g.at(-1) !== i) g.push(i); };
   for (let i = 0; i < sa.length; i++) if (!sea.has(sa[i]) && !sea.has(sb[i])) { put(sa[i]); put(sb[i]); } if (junctions) for (const w of ways.values()) if (layer(w) === 1) w.n.forEach(put);
-  const closest = ([y, x]) => { let b = [HOOK, -1]; const w = Math.ceil(HOOK / (cell * 111320 * Math.max(.05, Math.cos(y * rad)))); for (let dy = -1; dy <= 1; dy++) for (let dx = -w; dx <= w; dx++) for (const i of grid.get(key(y + dy * cell, x + dx * cell)) || []) { const d = hav(y, x, lat[i], lon[i]); if (d < b[0]) b = [d, i]; } return b[1]; };
-  let laid = 0; for (const v of list) {
-    const p = v.lijn, u = closest(p[0]), w = closest(p.at(-1)); if (u < 0 || w < 0 || u === w) { log('connection', v.van, '-', v.naar, 'no longer reaches the network'); continue; }
+  const closest = ([y, x]) => { let b = [HOOK, -1]; const w = Math.ceil(HOOK / (cell * 111320 * Math.max(.05, Math.cos(y * rad)))); for (let dy = -1; dy <= 1; dy++) for (let dx = -w; dx <= w; dx++) for (const i of grid.get(key(y + dy * cell, x + dx * cell)) || []) { const d = hav(y, x, lat[i], lon[i]); if (d < b[0]) b = [d, i]; } return b; };
+  const cut = split(from); let laid = 0, todo = list, left = Infinity; while (todo.length && todo.length < left) { left = todo.length; const again = []; for (const v of todo) { // once more for those that hang on another connection further down the list
+    const p = v.lijn, had = [0, p.length - 1].map(k => made?.get(v)?.[k]), ends = [p[0], p.at(-1)].map(closest), own = had.map((i, k) => { if (i !== undefined && inNet.has(i)) return i; const q = k ? p.at(-1) : p[0]; if (i === undefined) { i = lat.length; lat.push(q[0]); lon.push(q[1]); } return cut(q, i, ends[k][0] < HOOK ? ends[k][0] : 1e9) ? i : -1 - i; });
+    const [u, w] = own.map((i, k) => i >= 0 ? i : ends[k][1]); if (u < 0 || w < 0 || u === w) { again.push(v); continue; }
     const set = setId([routes.length]); if (v.regio) inSquare.add(set); routes.push(['', `Verbinding ${v.van} – ${v.naar}, onze keuze, niet bewegwijzerd`, 8, 'https://github.com/bresc007/fietskaart/blob/main/verbindingen/README.md', { uitleg: `Verbinding van onszelf, niet bewegwijzerd en niet nagereden. ${v.waarom}` }]);
-    let o = u; for (const [k, q] of p.entries()) { let i = made?.get(v)?.[k]; if (i === undefined) { i = lat.length; lat.push(q[0]); lon.push(q[1]); } sa.push(o); sb.push(i); ss.push(set); sf.push(TRACK); o = i; } sa.push(o); sb.push(w); ss.push(set); sf.push(TRACK); laid++;
-  }
+    const o0 = sa.length; let o = u; for (const [k, q] of p.entries()) { let i = k && k < p.length - 1 ? made?.get(v)?.[k] : own[k ? 1 : 0]; if (i === undefined) { i = lat.length; lat.push(q[0]); lon.push(q[1]); } if (i < 0) i = -1 - i; if (i === o) continue; sa.push(o); sb.push(i); ss.push(set); sf.push(TRACK); o = i; } if (o !== w) { sa.push(o); sb.push(w); ss.push(set); sf.push(TRACK); } for (let i = o0; i < sa.length; i++) { put(sa[i]); put(sb[i]); } laid++;
+  } todo = again; }
+  for (const v of todo) log('connection', v.id || '', v.van, '-', v.naar, 'no longer reaches the network');
   log(laid, 'of', list.length, 'connections laid');
 }
 lay(verbindingen.filter(v => !v.regio), 1);
 made = new Map(verbindingen.filter(v => v.regio).map(v => [v, v.lijn.map(q => { lat.push(q[0]); lon.push(q[1]); return lat.length - 1; })])); // their points now, before the arrays below get their size; laid in step 4d
+{ const cut = split(0); for (const [v, l] of made) for (const k of [0, l.length - 1]) if (cut(v.lijn[k], l[k], 1e9)) inNet.add(l[k]); } // an end beside a long piece of the main network: only now, because step 4d may not change that
 const NN = lat.length;
 function adjacency() { const h = new Int32Array(NN + 1); for (let i = 0; i < sa.length; i++) { h[sa[i] + 1]++; h[sb[i] + 1]++; } for (let i = 0; i < NN; i++) h[i + 1] += h[i]; const p = h.slice(), l = new Int32Array(sa.length * 2); for (let i = 0; i < sa.length; i++) { l[p[sa[i]]++] = i; l[p[sb[i]]++] = i; } return [h, l]; }
 let [h, l] = adjacency();
@@ -195,7 +206,7 @@ for (let i = 0; i < base; i++) if (sf[i] === 3) sf[i] = 4; for (const [u, v] of 
 log(sa.length - base, 'junction segments,', number.size, 'of', numbers.length, 'numbers in use');
 
 // 4d. the regional routes: loose ends join up over a short distance, but pieces that stay loose get no straight jumps
-const wild = sa.length; if (basis) { segments(2); lay(verbindingen.filter(v => v.regio)); [h, l] = adjacency(); for (let i = wild; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(200, s => s >= wild)) { sa.push(u); sb.push(v); ss.push(none); sf.push(11); } [h, l] = adjacency(); log(sa.length - wild, 'regional segments'); }
+const wild = sa.length; if (basis) { segments(2); lay(verbindingen.filter(v => v.regio), 0, wild); [h, l] = adjacency(); for (let i = wild; i < sa.length; i++) comp[find(sa[i])] = find(sb[i]); for (const [u, v] of bridge(200, s => s >= wild)) { sa.push(u); sb.push(v); ss.push(none); sf.push(11); } [h, l] = adjacency(); log(sa.length - wild, 'regional segments'); }
 // 4e. the extra layers in the same way, each without the others: what hangs on another layer comes loose when someone switches that one off
 const LINK = 20, LEAP = 30, FAR = 800000;
 function hang(from) { // a piece that is still loose gets one straight jump to the signposted network, if that is not too far; one jump a piece, so no short cuts
